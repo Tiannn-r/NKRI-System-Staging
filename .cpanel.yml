@@ -1,13 +1,16 @@
 ---
 deployment:
   tasks:
-    - export BACKENDPATH=/home/wwwnangg/finalassyV4
-    - export PUBLICPATH=/home/wwwnangg/public_html/finalassy
+    - export BACKENDPATH=/home/wwwnangg/staging_finalassy
+    - export PUBLICPATH=/home/wwwnangg/public_html/staging-finalassy.nanggala.co.id
     - /bin/cp -a "System FA V3/HASIL REFACTOR/app" $BACKENDPATH/
     - /bin/cp -a "System FA V3/HASIL REFACTOR/bootstrap" $BACKENDPATH/
+    - /bin/rm -f $BACKENDPATH/bootstrap/cache/*.php
     - /bin/cp -a "System FA V3/HASIL REFACTOR/config" $BACKENDPATH/
     - /bin/cp -a "System FA V3/HASIL REFACTOR/database" $BACKENDPATH/
     - /bin/cp -a "System FA V3/HASIL REFACTOR/resources" $BACKENDPATH/
     - /bin/cp -a "System FA V3/HASIL REFACTOR/routes" $BACKENDPATH/
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/composer.json" $BACKENDPATH/
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/composer.lock" $BACKENDPATH/
     - /bin/cp -a "System FA V3/HASIL REFACTOR/public/js" $PUBLICPATH/
     - /bin/cp -a "System FA V3/HASIL REFACTOR/public/." $BACKENDPATH/public/
