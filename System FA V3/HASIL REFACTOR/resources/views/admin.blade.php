@@ -1944,16 +1944,31 @@
                   <thead>
                     <tr class="bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
                       <th class="p-3 w-28">Durasi</th>
+                      <th class="p-3 w-64">Endpoint</th>
                       <th class="p-3">Query SQL</th>
                       <th class="p-3 w-40">Waktu</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100 font-mono">
-                    <tr v-for="(q, idx) in pagedSlowQueries" :key="idx" class="hover:bg-slate-50/70">
+                    <tr v-for="(q, idx) in pagedSlowQueries" :key="idx" class="hover:bg-slate-50/70 align-top">
                       <td class="p-3 whitespace-nowrap">
                         <span class="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded">{{ q.duration_ms || q.duration }} ms</span>
                       </td>
-                      <td class="p-3 text-slate-700 font-mono text-[11px] break-all">{{ q.sql }}</td>
+                      <td class="p-3 text-[11px]">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span v-if="q.method" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">{{ q.method }}</span>
+                          <span class="text-slate-800 font-semibold break-all">{{ q.endpoint ? '/' + String(q.endpoint).replace(/^\/+/, '') : '-' }}</span>
+                        </div>
+                        <div v-if="q.username && q.username !== 'unauthenticated'" class="text-[10px] font-sans text-slate-400 mt-0.5">
+                          {{ q.username }}
+                        </div>
+                      </td>
+                      <td class="p-3 text-slate-700 font-mono text-[11px] break-all">
+                        <div>{{ q.sql_query || q.sql || '-' }}</div>
+                        <div v-if="q.bindings && q.bindings !== '[]'" class="text-[10px] text-slate-400 mt-1">
+                          Bindings: {{ q.bindings }}
+                        </div>
+                      </td>
                       <td class="p-3 text-slate-400 whitespace-nowrap">{{ q.created_at || '-' }}</td>
                     </tr>
                   </tbody>
