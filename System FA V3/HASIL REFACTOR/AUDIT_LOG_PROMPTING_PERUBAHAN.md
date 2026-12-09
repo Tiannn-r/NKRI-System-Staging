@@ -1,27 +1,32 @@
 # Audit Log & Rekapitulasi Menyeluruh: Prompting & Riwayat Perubahan Sistem Final Assembly P9
 
 > [!NOTE]
-> Dokumen audit resmi ini merekam seluruh interaksi prompting oleh Pengguna (**180 kali prompting**) beserta rincian perubahan nyata pada basis kode, arsitektur, basis data, dan antarmuka pengguna sejak tanggal **2026-11-06** hingga **2026-11-14**.
+> Dokumen audit resmi ini merekam seluruh interaksi prompting & riwayat perubahan nyata pada basis kode, arsitektur, basis data, optimasi performa, migrasi produksi cPanel, upgrade **Laravel 13.45.0**, pemisahan environment **Production & Staging**, hingga pembaruan **Slow Query Monitor** sejak tanggal **2026-11-06** hingga **2026-12-09**.
 
 ## 1. Ringkasan Eksekutif & Statistik Interaksi
 
-- **Total Frekuensi Prompting:** `180` kali prompt (termasuk pencatatan dan commit dokumen audit ke repositori Git).
-- **Rentang Waktu Pengerjaan:** `2026-11-06` s.d. `2026-11-14` (9 hari aktif).
-- **Cakupan Modul Terdampak:** Gudang & Master Stock, Workstation Perakitan, Quality Control (TF1/TF2/Good Receipts), Hold & Verifikasi Declined, Portal Admin & CMS, Laporan & Chart KPI, Cetak Label & Dokumen Fisik, Modul Delivery Order (Packing List & Surat Jalan).
-- **Prinsip Utama Rekayasa Sistem:** *Zero-Data-Loss*, *Strict Linear Flow (Tanpa Rework)*, *Clean Enterprise UI Tanpa Simbol Redundan*, *Layout Simetris 100%*, dan *Isolasi Modul Terkendali*.
+- **Total Riwayat Tercatat:** `180` interaksi prompting fase refactor awal (`06–14 Nov 2026`) + **48 commit produksi & operasi lanjutan** dalam Fase 7–10 (`15 Nov–09 Des 2026`, hingga commit `7711008` di `NKRI-System.git` dan `59602bc` di `NKRI-System-Staging.git`).
+- **Rentang Waktu Pengerjaan:** `2026-11-06` s.d. `2026-12-09`.
+- **Platform & Arsitektur Terbaru:** **Laravel 13.45.0** (PHP `8.3+`, `platform.php: 8.3.0`), **MariaDB InnoDB** (29 tabel, `15/15` migrasi `Ran`, `66.167` total baris), **2 Subdomain & 2 Database Terpisah** (`finalassy.nanggala.co.id` & `staging-finalassy.nanggala.co.id`).
+- **Cakupan Modul Terdampak:** Gudang & Master Stock (`17.713` part), Workstation Perakitan (`5.264` rakitan), Quality Control (TF1/TF2/Good Receipts), Hold & Verifikasi Declined, Portal Admin & CMS (termasuk Slow Query Monitor dengan Endpoint + SQL Query + Bindings), Laporan & Export ExcelJS, Modul Delivery Order (`15` DO = `5.000` unit), Packaging cPanel, serta Infrastruktur Staging.
+- **Prinsip Utama Rekayasa Sistem:** *Zero-Data-Loss*, *Strict Linear Flow (Tanpa Rework)*, *Clean Enterprise UI Tanpa Simbol Redundan*, *Isolasi Total Production vs Staging*, dan *Optimasi Query & Payload*.
 
-### Distribusi Aktivitas per Hari
+### Distribusi Aktivitas per Hari / Periode
 
-| Tanggal | Jumlah Prompt | Rentang Nomor | Fokus Utama |
+| Tanggal | Ringkasan Aktivitas | Fase / Rentang | Fokus Utama |
 |---|:---:|:---:|---|
-| **06 Nov 2026** | 1 | #1 | Inisialisasi perbaikan error awal template |
-| **08 Nov 2026** | 19 | #2 - #20 | Perbaikan blank space, login admin `/admin`, chart KPI, dan state perakitan |
-| **09 Nov 2026** | 43 | #21 - #63 | Standarisasi aktor, eliminasi status rework, isolasi riwayat, audit part |
-| **10 Nov 2026** | 37 | #64 - #100 | Kalibrasi presisi tata letak cetak dokumen & label, validasi duplikasi |
-| **11 Nov 2026** | 51 | #101 - #151 | Refactoring modular DO (6 sub-file), filter backdate/realtime, perbaikan modal |
-| **12 Nov 2026** | 13 | #152 - #164 | Laporan mingguan, alur pendaftaran ulang part, sentralisasi nomor batch di CMS |
-| **13 Nov 2026** | 11 | #165 - #175 | Seeding 200 unit, auto-convert ID Peti di SJ, margin 4.5mm, layout simetris & clean UI |
-| **14 Nov 2026** | 5 | #176 - #180 | Audit log, 7 commit modular, push ke GitHub main, dan commit dokumen audit 180 prompt ke repositori |
+| **06 Nov 2026** | 1 prompt | #1 | Inisialisasi perbaikan error awal template |
+| **08 Nov 2026** | 19 prompt | #2 - #20 | Perbaikan blank space, login admin `/admin`, chart KPI, dan state perakitan |
+| **09 Nov 2026** | 43 prompt | #21 - #63 | Standarisasi aktor, eliminasi status rework, isolasi riwayat, audit part |
+| **10 Nov 2026** | 37 prompt | #64 - #100 | Kalibrasi presisi tata letak cetak dokumen & label, validasi duplikasi |
+| **11 Nov 2026** | 51 prompt | #101 - #151 | Refactoring modular DO (6 sub-file), filter backdate/realtime, perbaikan modal |
+| **12 Nov 2026** | 13 prompt | #152 - #164 | Laporan mingguan, alur pendaftaran ulang part, sentralisasi nomor batch di CMS |
+| **13 Nov 2026** | 11 prompt | #165 - #175 | Seeding 200 unit, auto-convert ID Peti di SJ, margin 4.5mm, layout simetris & clean UI |
+| **14 Nov 2026** | 5 prompt | #176 - #180 | Audit log, 7 commit modular, push ke GitHub main, dan commit dokumen audit 180 prompt |
+| **15–16 Nov 2026** | 25 commit | Fase 7 | Engine ExcelJS (TF1/TF2/GR), optimasi performa 90% & index DB, `/api/badge-counts`, panduan & auto-deploy cPanel |
+| **17–19 Nov 2026** | 15 commit | Fase 8 | Optimasi CMS O(1), fix export DO bebas baris ganda, sorting SJ & PL, format range ID kemasan |
+| **27–30 Nov 2026** | 2 commit + migrasi penuh | Fase 9 | Hapus Cloudinary, konsolidasi 15 DO (5.000 unit), tutup 3 double Hold PU & 12 unit nyangkut, fix tanggal UTC `/surat_jalan`, laporan PDF/Excel migrasi |
+| **01–09 Des 2026** | 8 commit | Fase 10 | Upgrade **Laravel 13.45.0** (PHP 8.3+), setup **Staging terisolasi** + repo `NKRI-System-Staging.git`, pembaruan **Slow Query Monitor** (Endpoint + SQL + Bindings) |
 
 ---
 
@@ -34,7 +39,10 @@ flowchart TD
     C --> D["Fase 3: Kalibrasi Layout Cetak Fisik & Validasi Duplikasi"]
     D --> E["Fase 4: Refactor Modular Delivery Order (PL & SJ Terpisah)"]
     E --> F["Fase 5: Verifikasi Declined, Ganti Part & Centralized Batch CMS"]
-    F --> G["Fase 6: Seeding 200 Unit, Auto-Convert Peti/Dus, Margin 4.5mm & Clean Symmetrical UI"]
+    F --> G["Fase 6: Seeding 200 Unit, Auto-Convert Peti/Dus & Clean UI"]
+    G --> H["Fase 7-8: Engine ExcelJS, Optimasi DB/Payload 90% & Deploy cPanel"]
+    H --> I["Fase 9: Hapus Cloudinary, Migrasi 5.000 Unit DO & 0 Double Aktif"]
+    I --> J["Fase 10: Laravel 13.45.0, Staging Terisolasi & Slow Query Monitor"]
 ```
 
 ---
@@ -262,6 +270,50 @@ flowchart TD
 | **#179** | `2026-11-14 10:27:50` | **Audit Sync & Tracking** | sudah 176? | Audit verifikasi jumlah interaksi: 176 adalah saat prompt permintaan rekap diajukan, bertambah menjadi 179 secara real-time hingga saat ini. |
 | **#180** | `2026-11-14 11:00:50` | **Git Version Control & Documentation** | yaudah commit 170++ perubahann itu tuh ke git | Pencatatan dan commit dokumen resmi audit riwayat 180 prompting dan perubahan sistem ke repositori Git serta push ke GitHub. |
 
+
+### Fase 7: Engine Export ExcelJS, Optimasi Performa Besar & Persiapan Deployment cPanel (15–16 Nov 2026)
+*Membangun fitur ekspor ExcelJS untuk TF 1, TF 2 QC, dan Good Receipts, melakukan optimasi drastis query & payload jaringan (turun hingga 90%), menambah index komposit DB, dan menyiapkan skrip auto-deploy cPanel.*
+
+| Commit | Tanggal | Kategori Modul | Ringkasan Perubahan Nyata pada Sistem |
+|:---:|:---:|---|---|
+| `e6311a7` – `ec4f337` | `2026-11-15` | **ExcelJS & Reports** | Implementasi engine `exportToExcel` di `utils.js`, modal pilihan cetak TF 1 (dokumen aktif / seluruh dokumen), standarisasi kolom No Doc per tahap (`ASSY/QC`, `WH/QC`, `WH/GR`), resolver operator & inspector QC, dan alias route `/assy-tests`, `/qc-tests`, `/warehouse-receipts`. |
+| `b9ec741` – `e9b6192` | `2026-11-15/16` | **cPanel Deployment** | Pembuatan panduan PDF deployment cPanel, `.htaccess`, `.env.cpanel-production`, dan `create_cpanel_deployment_package.py`. |
+| `cd9049a` – `b91ceaa` | `2026-11-16` | **Performance & DB Index** | Optimasi `getPendingVerifications` & `getPendingAssemblies` (28 detik -> 37 ms), batch agregasi `getTrays`, pemangkasan JSON 17 checklist dari payload QC/GR/Traveler (hemat 83–90% bandwidth), endpoint ringan `/api/badge-counts`, dan migrasi index komposit `assemblies` & `trays`. |
+| `e1a1606` – `828510a` | `2026-11-16` | **CI/CD cPanel** | Penambahan `.cpanel.yml` otomatis menyalin source code ke `/home/wwwnangg/finalassyV4` dan `/home/wwwnangg/public_html/finalassy` tanpa menimpa `.env`. |
+
+
+### Fase 8: Stabilisasi CMS Admin, Perbaikan Export DO & Sorting Pengiriman (17–19 Nov 2026)
+*Optimasi laporan produksi CMS berindeks O(1), pembersihan simbol, perbaikan query export DO agar bebas baris ganda, serta pengurutan akurat Surat Jalan & Packing List.*
+
+| Commit | Tanggal | Kategori Modul | Ringkasan Perubahan Nyata pada Sistem |
+|:---:|:---:|---|---|
+| `703b855` – `4633e05` | `2026-11-17` | **Admin CMS Performance** | Memangkas 30 MB checklist pada `assyTests`/`qcTests`, menunda `anomaly scan` ke tab *on-demand*, menambah indeks O(1) periode baki & paginasi tabel laporan produksi. |
+| `5f13c20` – `acf484e` | `2026-11-18` | **CMS & Clean UI** | Perbaikan `watch` di Admin CMS, penggabungan `qcAllList`, penyesuaian tema & penghapusan progress bar berlebih di halaman operasional user, serta pembersihan sisa simbol `@` pada notifikasi. |
+| `cfb4866` – `8c17601` | `2026-11-19` | **Delivery Order & PL** | Eliminasi baris ganda pada query export DO (hanya mengambil rakitan sah terakhir), perbaikan parsing tanggal ISO & sorting Surat Jalan/Packing List, dan pemendekan tampilan ID kemasan menjadi format rentang `(ID_AWAL) - (ID_AKHIR)`. |
+
+
+### Fase 9: Penghapusan Cloudinary, Konsolidasi Database 5.000 Unit & Audit Migrasi (27–30 Nov 2026)
+*Menghapus total ketergantungan Cloudinary, menuntaskan seluruh anomali data migrasi hingga 0 Hold dan 0 duplikasi aktif, merampingkan UI Surat Jalan, serta menerbitkan laporan hasil migrasi.*
+
+| Commit / Aksi | Tanggal | Kategori Modul | Ringkasan Perubahan Nyata pada Sistem |
+|:---:|:---:|---|---|
+| `d34ca0f` | `2026-11-27` | **Delivery & Admin Cleanup** | Penghapusan bersih integrasi Cloudinary dari backend, UI Surat Jalan, dan pengaturan CMS. |
+| Konsolidasi DB | `2026-11-27/30` | **Data Integrity & Migration** | Pemulihan `DO 006` (400 unit) + koreksi 2 SN swap (`R1102771`, `T1102146`) & 3 typo SN (`F1101528`, `P1101613`, `V1102219`); input `DO 012` (`M1104795 (DUP-DO10)`) & `DO 015` + baki `800–801` (total 15 DO = `5.000` unit); penyelesaian 12 unit nyangkut/Hold hingga `Good/GOOD/ACCEPTED`; penutupan 3 record Hold PU duplikat (`T1103354`, `H1103819`, `Z1103284`) menjadi `Dirakit Ulang` + pengembalian 6 part ke `Tersedia`; sinkronisasi 41 komponen `master_stocks`; ekspor `DUMP_DATABASE_CPANEL_FULL_30NOV2026.sql.zip` (UTF-8). |
+| `aa1718c` | `2026-11-30` | **Surat Jalan UI & UTC Fix** | Penyederhanaan toolbar filter `/surat_jalan`, perampingan kartu tracking SN, penghapusan dropdown urutan redundan, dan perbaikan bug tanggal `do_date` bergeser `-1` hari akibat zona waktu UTC. |
+| Laporan Migrasi | `2026-11-30 / 12-01` | **Executive Reporting** | Pembuatan laporan ringkas PDF 2 halaman (`Laporan_Hasil_Migrasi_&_Konsolidasi_Data_30Nov2026.pdf`) dan workbook Excel 8 sheet data aktual hasil migrasi (`Laporan_Data_Hasil_Migrasi_&_Problem_Solved_01Des2026.xlsx`). |
+
+
+### Fase 10: Upgrade Laravel 13.45.0, Arsitektur Staging Terisolasi & Slow Query Monitor (01–09 Des 2026)
+*Menaikkan framework ke Laravel 13 kompatibel PHP 8.3+ cPanel, membangun lingkungan Staging terpisah total (2 subdomain, 2 DB, 2 repo GitHub), dan melengkapi diagnostik Slow Query Monitor di Portal Admin.*
+
+| Commit | Tanggal | Kategori Modul | Ringkasan Perubahan Nyata pada Sistem |
+|:---:|:---:|---|---|
+| `d348d6a` | `2026-12-01` | **Framework Upgrade** | Upgrade **Laravel 11.57.0 -> Laravel 13** (`laravel/sanctum 4.5`, `laravel/tinker 3.2`, `phpunit 12.5`), hapus `cloudinary-labs/cloudinary-laravel`, migrasi CSRF ke `PreventRequestForgery`, dan perbaikan kompatibilitas Carbon 3 pada perhitungan `diffInSeconds()` di `AssemblyController` & `WarehouseController`. |
+| `e878cea` – `19ae126` | `2026-12-02` | **Staging Architecture** | Pembuatan `config/environments.php`, `.env.cpanel-staging`, banner permanen Staging (`resources/views/layouts/staging-banner.blade.php`), isolasi `SESSION_DOMAIN`/`SESSION_COOKIE`/`SANCTUM_STATEFUL_DOMAINS`, serta pembaruan `create_cpanel_deployment_package.py` dengan mode `--target=staging|production|vendor|both`. |
+| `05fc72d` | `2026-12-02` | **PHP 8.3 Compatibility** | Mengunci `config.platform.php: "8.3.0"` di `composer.json` sehingga **Laravel 13.45.0** memakai Symfony `7.4` (`PHP >= 8.3.0`) dan berjalan mulus pada handler `ea-php83` di cPanel. |
+| `4aee4d8` – `7f692f2` | `2026-12-02` | **Login & Multi-Repo CI** | Penyesuaian halaman `login.blade.php` (mempertahankan badge Staging dan menghapus dropdown server agar akses Staging langsung melalui subdomain `staging-finalassy.nanggala.co.id`), serta penambahan remote & push ke `NKRI-System-Staging.git` dengan `.cpanel.yml` khusus path Staging (`/home/wwwnangg/staging_finalassy`). |
+| `7711008` / `59602bc` | `2026-12-09` | **Admin Diagnostics** | Pembaruan tab **Slow Query Monitor** di `resources/views/admin.blade.php` untuk menampilkan kolom **Endpoint** (HTTP Method, Path, Username) serta memperbaiki tampilan **Query SQL** (`q.sql_query`) beserta **Bindings** parameternya. |
+
 ---
 
 ## 4. Rangkuman Modifikasi Teknis Utama per Modul
@@ -280,3 +332,8 @@ flowchart TD
 ### C. Modul Cetak Dokumen & Presisi Label Fisik
 - **Standar Margin Label 100x150mm:** Telah dikalibrasi presisi dengan margin `4.5mm` di [head.blade.php](file:///c:/Users/ibnhu/Desktop/Muhamad%20Ibnhu/Sistem%20Final%20Assembly/System%20FA%20V3/HASIL%20REFACTOR/resources/views/layouts/head.blade.php), [prints/index.blade.php](file:///c:/Users/ibnhu/Desktop/Muhamad%20Ibnhu/Sistem%20Final%20Assembly/System%20FA%20V3/HASIL%20REFACTOR/resources/views/prints/index.blade.php), dan [preview.blade.php](file:///c:/Users/ibnhu/Desktop/Muhamad%20Ibnhu/Sistem%20Final%20Assembly/System%20FA%20V3/HASIL%20REFACTOR/resources/views/modules/delivery-orders/preview.blade.php) untuk printer TSC.
 - **Kesesuaian Format Dokumen Fisik Resmi:** Desain format tabel, barcode/QR code, dan kolom identitas pengeluar 100% identik dengan standar fisik resmi PT NKRI.
+
+### D. Upgrade Platform, Isolasi Staging & Diagnostik Performa
+- **Laravel 13.45.0 & PHP 8.3+:** Seluruh dependensi diperbarui ke Laravel 13 dengan `platform.php: 8.3.0`, middleware CSRF `PreventRequestForgery`, penghapusan paket Cloudinary, dan keamanan aritmetika Carbon 3 (`diffInSeconds`).
+- **Arsitektur Production & Staging Terpisah:** Production (`finalassy.nanggala.co.id`, DB `wwwnangg_finalassy`, repo `NKRI-System.git`) dan Staging (`staging-finalassy.nanggala.co.id`, DB `wwwnangg_finalassy_staging`, repo `NKRI-System-Staging.git`) dipisah penuh dari sisi folder backend, cookie sesi, `APP_KEY`, banner penanda amber permanen, dan skrip `.cpanel.yml`.
+- **Admin Slow Query Monitor:** Tab Slow Query Monitor di [admin.blade.php](file:///c:/Users/ibnhu/Desktop/Muhamad%20Ibnhu/Sistem%20Final%20Assembly/System%20FA%20V3/HASIL%20REFACTOR/resources/views/admin.blade.php#L1925-L1977) kini menampilkan **Durasi (ms)**, **Endpoint (Method + Path + User)**, **Query SQL (`sql_query`)**, dan **Bindings** secara transparan untuk mempermudah optimasi performa produksi.

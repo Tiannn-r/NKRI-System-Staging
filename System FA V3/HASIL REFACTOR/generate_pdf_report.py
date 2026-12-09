@@ -56,10 +56,10 @@ def create_report(filename):
     doc = SimpleDocTemplate(
         filename,
         pagesize=A4,
-        leftMargin=11.3,   # 4mm
-        rightMargin=22.7,  # 8mm
-        topMargin=51.0,    # 18mm
-        bottomMargin=17.0  # 6mm
+        leftMargin=40.0,
+        rightMargin=40.0,
+        topMargin=54.0,
+        bottomMargin=54.0
     )
 
     styles = getSampleStyleSheet()
@@ -168,8 +168,8 @@ def create_report(filename):
     # =========================================================================
     header_data = [
         [
-            Paragraph("<b>DOKUMEN SPESIFIKASI ALUR KERJA SISTEM</b><br/><font size=8.5 color='#64748B'>Sistem Final Assembly & Traceability Nanggala P9 (Refactor V3)</font>", title_style),
-            Paragraph("<b>STATUS:</b> <font color='#059669'>100% TERVERIFIKASI</font><br/><b>TANGGAL:</b> 26 Oktober 2026<br/><b>PLATFORM:</b> Laravel 10 + MariaDB<br/><b>TARGET AUDIT:</b> User Review & Sign-Off", ParagraphStyle('MetaRight', parent=styles['Normal'], fontName='Helvetica', fontSize=7.5, leading=10.5, alignment=2, textColor=c_dark))
+            Paragraph("<b>DOKUMEN SPESIFIKASI ALUR KERJA SISTEM</b><br/><font size=8.5 color='#64748B'>Sistem Final Assembly & Traceability Nanggala P9 (Refactor V3 — Live Production & Staging)</font>", title_style),
+            Paragraph("<b>STATUS:</b> <font color='#059669'>100% TERVERIFIKASI &amp; LIVE</font><br/><b>TANGGAL:</b> 09 Desember 2026<br/><b>PLATFORM:</b> Laravel 13.45 + MariaDB<br/><b>SERVER:</b> Production &amp; Staging cPanel", ParagraphStyle('MetaRight', parent=styles['Normal'], fontName='Helvetica', fontSize=7.5, leading=10.5, alignment=2, textColor=c_dark))
         ]
     ]
     header_table = Table(header_data, colWidths=[335, 180])
@@ -192,10 +192,11 @@ def create_report(filename):
     # Metric Table
     metrics_data = [
         [Paragraph("Indikator Sistem", table_header_style), Paragraph("Kondisi Database Aktif", table_header_style), Paragraph("Keterangan Fungsional", table_header_style)],
-        [Paragraph("<b>Total Master Part Terdata</b>", table_cell_style), Paragraph("<b>16.991 Serial Number</b>", table_cell_bold), Paragraph("P9 Part 1 (Optical), Part 12 (Board), Part 15 (Chassis)", table_cell_style)],
-        [Paragraph("<b>Status Stok Sinkron</b>", table_cell_style), Paragraph("<b>54.716 Total Record</b>", table_cell_bold), Paragraph("100% identik dengan database operasional (tanpa selisih)", table_cell_style)],
-        [Paragraph("<b>Total Endpoint API Aktif</b>", table_cell_style), Paragraph("<b>117 Rute Bersih (100% PASS)</b>", table_cell_bold), Paragraph("Seluruh modul terverifikasi tanpa kebocoran data / error", table_cell_style)],
-        [Paragraph("<b>Akses Portal CMS</b>", table_cell_style), Paragraph("<b>Terisolasi di /admin</b>", table_cell_bold), Paragraph("Wajib re-autentikasi hak akses Administrator (Dedicated Gate)", table_cell_style)],
+        [Paragraph("<b>Total Master Part Terdata</b>", table_cell_style), Paragraph("<b>17.713 Serial Number</b>", table_cell_bold), Paragraph("Part 1 (6.037), Part 12 (5.776), Part 15 (5.900) — 15.056 Good, 2.608 Tersedia, 49 Hold", table_cell_style)],
+        [Paragraph("<b>Status Database Terkonsolidasi</b>", table_cell_style), Paragraph("<b>66.167 Total Record</b>", table_cell_bold), Paragraph("64.564 baris pada 18 tabel inti + 11 tabel sistem/log (29 tabel InnoDB, 15/15 migrasi Ran)", table_cell_style)],
+        [Paragraph("<b>Output Perakitan &amp; Pengiriman</b>", table_cell_style), Paragraph("<b>5.264 Rakitan | 15 DO (5.000 Unit)</b>", table_cell_bold), Paragraph("5.021 Good, 243 Dirakit Ulang, 0 Hold, 0 double aktif, 250 Peti, 500 Dus, 22 Ready Stock", table_cell_style)],
+        [Paragraph("<b>Platform &amp; Rute Aktif</b>", table_cell_style), Paragraph("<b>Laravel 13.45.0 | 146 Rute</b>", table_cell_bold), Paragraph("Kompatibel PHP 8.3+ (ea-php83 cPanel), optimasi /api/badge-counts, export ExcelJS", table_cell_style)],
+        [Paragraph("<b>Environment &amp; Portal CMS</b>", table_cell_style), Paragraph("<b>Production + Staging Terpisah</b>", table_cell_bold), Paragraph("finalassy.nanggala.co.id &amp; staging-finalassy.nanggala.co.id; CMS /admin dengan Slow Query Monitor", table_cell_style)],
     ]
     m_table = Table(metrics_data, colWidths=[130, 140, 245])
     m_table.setStyle(TableStyle([
@@ -241,7 +242,7 @@ def create_report(filename):
         ("Fase 7: Penerimaan Fisik Gudang (Warehouse QC Receipts)", "Fisik unit yang lolos QC diserahkan kembali ke Gudang Barang Jadi. Petugas Gudang mencocokkan fisik: jika disetujui (<code>ACCEPT</code>), sistem menerbitkan dokumen <b>Goods Receipt (<code>WH/GR/xxxxxx</code>)</b> dan unit resmi terkunci siap kirim. Jika kemasan/fisik rusak, Gudang melakukan <code>DECLINE</code> yang mengalihkan part ke evaluasi Admin."),
         ("Fase 8: Pengembalian Baki Kerja (Returned Trays)", "Tray yang dikembalikan sebelum seluruh unit selesai diverifikasi oleh Gudang. Set yang utuh dipulihkan kembali status part-nya menjadi <code>Tersedia</code> agar dapat digunakan kembali pada produksi berikutnya, sedangkan part yang rusak di-decline dan diteruskan ke Admin."),
         ("Fase 9: Portal Verifikasi & Persetujuan Admin (Admin Gate)", "Admin bertindak sebagai otoritas tertinggi atas kendala material: persetujuan daftar ulang part, persetujuan ganti part, perakitan ulang dengan tray baru berakhiran <b><code>-PU</code></b> (contoh: <code>TR-20261025-001-PU</code>), dan penanganan unit Hold."),
-        ("Fase 10: Surat Jalan (DO), Packing List, & Label Peti", "Sistem hanya menampilkan Serial Number Part 15 yang <b>lolos QC (Good) dan telah di-ACCEPT fisik oleh Gudang</b>. Petugas memilih Customer tujuan, sistem menyusun dokumen resmi Surat Jalan (<code>DO/YYYY/MM/xxx</code>), Packing List (<code>PL/YYYY/MM/xxx</code>), pembagian unit ke peti kayu (Crate 1 s.d. 10), label peti, dan upload PDF ke Cloudinary.")
+        ("Fase 10: Surat Jalan (DO), Packing List, & Label Peti", "Sistem hanya menampilkan Serial Number Part 15 yang <b>lolos QC (Good) dan telah di-ACCEPT fisik oleh Gudang</b>. Modul DO dipecah secara modular (Dashboard, Database DO, Packing List, Surat Jalan, Preview, Detail) dengan batch terpusat di CMS, indikator warna Backdate/Realtime, auto-convert ID Peti/Dus saat consume PL ke SJ, cetak label thermal margin 4.5mm, pelacakan SN, serta ekspor ExcelJS (.xlsx). Integrasi Cloudinary telah dihapus untuk efisiensi sistem.")
     ]
 
     for title, desc in fases:
@@ -327,12 +328,12 @@ def create_report(filename):
         [
             Paragraph("<b>Portal CMS Admin</b><br/>(Pemeliharaan)", table_cell_bold),
             Paragraph("Login administrator terpisah dengan otorisasi role terpusat.", table_cell_style),
-            Paragraph("• Audit trail pencatatan setiap mutasi status.<br/>• Diagnostik server, slow query & anomali data.", table_cell_style),
+            Paragraph("• Audit trail pencatatan setiap mutasi status.<br/>• Slow Query Monitor (Durasi, Endpoint, SQL Query &amp; Bindings), Error Log &amp; Anomaly Scanner.", table_cell_style),
             Paragraph("Audit Trail Log:<br/><code>part_audit_logs</code>", table_cell_style),
             Paragraph("Operator dilarang mengakses modul eksekutif.", table_cell_style)
         ],
     ]
-    menu_table = Table(menu_matrix, colWidths=[75, 110, 135, 95, 100])
+    menu_table = Table(menu_matrix, colWidths=[75, 110, 135, 95, 100], repeatRows=1)
     menu_table.setStyle(TableStyle([
         ('BACKGROUND', (0,0), (-1,0), c_primary),
         ('GRID', (0,0), (-1,-1), 0.5, c_border),
@@ -364,38 +365,50 @@ def create_report(filename):
     story.append(Spacer(1, 8))
 
     # =========================================================================
-    # 7. LAPORAN TEMUAN ANOMALI DATABASE LEGACY & REKOMENDASI SOLUSI
+    # 7. REKAPITULASI PENYELESAIAN ANOMALI DATA & MIGRASI (100% SOLVED)
     # =========================================================================
-    story.append(Paragraph("7. Laporan Temuan Anomali Database Legacy & Rekomendasi Solusi", h1_style))
+    story.append(Paragraph("7. Status Penyelesaian Anomali Data, Migrasi &amp; Optimasi (100% SOLVED)", h1_style))
     story.append(Paragraph(
-        "Sesuai arahan pengguna untuk melakukan audit mendalam terhadap seluruh integritas data guna mencegah downtime server dan kebocoran data, berikut adalah hasil temuan anomali data warisan sistem lama (legacy data):",
+        "Seluruh temuan anomali database legacy, konsolidasi pengiriman 5.000 unit, dan kendala performa telah diselesaikan secara tuntas dan diverifikasi hingga 0 unit Hold dan 0 duplikasi aktif:",
         body_style
     ))
 
     anomaly_data = [
-        [Paragraph("Temuan Anomali", table_header_style), Paragraph("Jumlah Kasus", table_header_style), Paragraph("Akar Penyebab (Root Cause)", table_header_style), Paragraph("Rekomendasi Tindakan (Menunggu Konfirmasi)", table_header_style)],
+        [Paragraph("Temuan / Kendala", table_header_style), Paragraph("Cakupan", table_header_style), Paragraph("Penyelesaian yang Diterapkan", table_header_style), Paragraph("Status Akhir", table_header_style)],
         [
-            Paragraph("<b>1. Tray Lama Menggantung 'active'</b>", table_cell_bold),
-            Paragraph("<b>521 Tray</b><br/>(dari 652 total tray)", table_cell_style),
-            Paragraph("Pada kode monolitik lama, saat sebuah baki diajukan perakitan ulang (<code>-PU</code>, 155 tray), baki asal tidak pernah diubah statusnya menjadi <code>completed</code> atau <code>returned</code>. Hal ini menyebabkan 322 part lama tampak terdaftar di lebih dari satu baki aktif secara bersamaan di tabel histori lama.", table_cell_style),
-            Paragraph("<b>Opsi Tindakan:</b><br/>Jalankan normalisasi 1 kali untuk mengubah status 521 baki yang sudah 100% diverifikasi gudang (<code>verified_by_gudang = 1</code>) menjadi <code>completed</code>. Pada sistem refactor baru, pencegahan sudah aktif 100%.", table_cell_style)
+            Paragraph("<b>1. DO Belum Lengkap, DO 006 Swap &amp; Typo SN</b>", table_cell_bold),
+            Paragraph("<b>DO 006, 012, 015</b><br/>+ 5 Koreksi SN", table_cell_style),
+            Paragraph("Memulihkan DO 006 (400 unit) + koreksi 2 SN swap (<code>S1102711</code>-&gt;<code>R1102771</code>, <code>R1102145</code>-&gt;<code>T1102146</code>), 3 typo SN (<code>F1101528</code>, <code>P1101613</code>, <code>V1102219</code>), serta melengkapi DO 012 &amp; DO 015 + baki 800-801.", table_cell_style),
+            Paragraph("<font color='#059669'><b>SOLVED</b></font><br/>15 DO = 5.000 unit lengkap.", table_cell_style)
         ],
         [
-            Paragraph("<b>2. Nomor Seri Duplikat di Surat Jalan Lama</b>", table_cell_bold),
-            Paragraph("<b>2 Kasus SN</b><br/>(SN R1102145 & SN S1102711)", table_cell_style),
-            Paragraph("SN <code>R1102145</code> terdaftar dua kali di DO ID #9 dan #15. SN <code>S1102711</code> terdaftar dua kali di DO ID #3 dan #15. Hal ini terjadi karena pembuatan DO pada sistem lama belum memiliki validasi keunikan serial number.", table_cell_style),
-            Paragraph("<b>Opsi Tindakan:</b><br/>Biarkan catatan lama sebagai arsip bersejarah dokumen cetak fisik, atau tandai dianotasi. Pada sistem refactor baru, validasi unik mutlak telah dipasang sehingga tidak mungkin terulang.", table_cell_style)
+            Paragraph("<b>2. Duplikasi SN M1104795 (DO 010 vs DO 012)</b>", table_cell_bold),
+            Paragraph("<b>1 Unit Arsip</b><br/>(DO 012)", table_cell_style),
+            Paragraph("Karena barang fisik dan dokumen manual telah terkirim, slot di DO 012 ditandai <code>M1104795 (DUP-DO10)</code> sesuai Opsi 2 agar kuantitas DO 012 tetap 300 unit tanpa merusak keunikan 4.999 SN.", table_cell_style),
+            Paragraph("<font color='#059669'><b>SOLVED</b></font><br/>Tercatat rapi dengan audit note.", table_cell_style)
         ],
         [
-            Paragraph("<b>3. Surat Jalan Awal Tanpa Data Penerimaan Fisik</b>", table_cell_bold),
-            Paragraph("<b>134 Unit</b><br/>(DO ID #1 s.d. #5)", table_cell_style),
-            Paragraph("Unit-unit pada Surat Jalan generasi awal memiliki nilai <code>warehouse_receipt_status = NULL</code> karena modul Penerimaan Fisik Gudang baru diimplementasikan pada versi sistem setelahnya.", table_cell_style),
-            Paragraph("<b>Opsi Tindakan:</b><br/>Biarkan sebagai catatan historis valid. Sistem refactor baru kini mewajibkan status penerimaan fisik ACCEPT sebelum unit dapat dipilih ke DO baru.", table_cell_style)
+            Paragraph("<b>3. 3 Record Hold Baki PU Duplikat Part 15</b>", table_cell_bold),
+            Paragraph("<b>3 Unit Hold PU</b><br/>+ 6 Part P12/P1", table_cell_style),
+            Paragraph("Record Hold PU lama (<code>T1103354</code>, <code>H1103819</code>, <code>Z1103284</code>) ditutup menjadi <code>Dirakit Ulang</code> (<code>COMPLETED_PU</code>) karena Part 15 sudah selesai Good &amp; terkirim; 6 part pasangan (<code>60001</code>, <code>003</code>, <code>60003</code>, <code>012</code>, <code>60006</code>, <code>088</code>) dikembalikan ke <code>Tersedia</code>.", table_cell_style),
+            Paragraph("<font color='#059669'><b>SOLVED</b></font><br/>0 duplikasi aktif di sistem.", table_cell_style)
+        ],
+        [
+            Paragraph("<b>4. 12 Unit Nyangkut/Hold &amp; 41 Stok Desync</b>", table_cell_bold),
+            Paragraph("<b>12 Unit + 41 Part</b><br/>(18 Unit)", table_cell_style),
+            Paragraph("5 unit Good nyangkut + 7 Hold non-double diproses tuntas melalui TF 1 (17 poin) -&gt; QC GOOD -&gt; GR ACCEPTED; 41 komponen <code>master_stocks</code> disinkronkan menjadi <code>Good</code>.", table_cell_style),
+            Paragraph("<font color='#059669'><b>SOLVED</b></font><br/>0 Hold, 0 nyangkut, 0 desync.", table_cell_style)
+        ],
+        [
+            Paragraph("<b>5. Optimasi Performa, Laravel 13 &amp; Staging</b>", table_cell_bold),
+            Paragraph("<b>Seluruh Sistem</b><br/>(Prod + Staging)", table_cell_style),
+            Paragraph("Index komposit DB, <code>/api/badge-counts</code>, pangkas payload JSON 83-90%, hapus Cloudinary, fix bug tanggal UTC, upgrade Laravel 13.45.0 (PHP 8.3+), pisah subdomain Staging, &amp; tambah Endpoint+SQL di Slow Query Monitor.", table_cell_style),
+            Paragraph("<font color='#059669'><b>SOLVED</b></font><br/>Live di cPanel Prod &amp; Staging.", table_cell_style)
         ],
     ]
-    anomaly_table = Table(anomaly_data, colWidths=[110, 65, 175, 165])
+    anomaly_table = Table(anomaly_data, colWidths=[110, 65, 225, 115], repeatRows=1)
     anomaly_table.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,0), c_rose),
+        ('BACKGROUND', (0,0), (-1,0), colors.HexColor("#059669")),
         ('GRID', (0,0), (-1,-1), 0.5, c_border),
         ('VALIGN', (0,0), (-1,-1), 'TOP'),
         ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, c_light]),
@@ -411,7 +424,7 @@ def create_report(filename):
     # 8. MATRIKS INTEGRASI MODUL & ENDPOINT API
     # =========================================================================
     story.append(Paragraph("8. Matriks Validasi Endpoint API per Modul", h1_style))
-    story.append(Paragraph("Berikut adalah hasil uji verifikasi otomatis 117 endpoint pada server lokal Laravel:", body_style))
+    story.append(Paragraph("Berikut adalah ringkasan modul dan endpoint utama dari 146 rute terdaftar pada Laravel 13.45.0:", body_style))
 
     api_matrix = [
         [Paragraph("No", table_header_style), Paragraph("Modul Fungsional", table_header_style), Paragraph("Endpoint Kunci", table_header_style), Paragraph("Hasil Uji", table_header_style)],
@@ -425,13 +438,14 @@ def create_report(filename):
         [Paragraph("8", table_cell_style), Paragraph("Verifikasi Admin", table_cell_bold), Paragraph("POST /api/admin/approve-replacement, POST /api/admin/approve-re-register", table_cell_style), Paragraph("<font color='#059669'><b>PASS (200 OK)</b></font>", table_cell_style)],
         [Paragraph("9", table_cell_style), Paragraph("Riwayat Audit & Downtime", table_cell_bold), Paragraph("GET /api/admin/audit-logs, GET /api/admin/downtime-logs", table_cell_style), Paragraph("<font color='#059669'><b>PASS (200 OK)</b></font>", table_cell_style)],
         [Paragraph("10", table_cell_style), Paragraph("Delivery Order & Labels", table_cell_bold), Paragraph("GET /api/delivery-orders, POST /api/delivery-orders, GET /api/available-serial-numbers", table_cell_style), Paragraph("<font color='#059669'><b>PASS (200 OK)</b></font>", table_cell_style)],
-        [Paragraph("11", table_cell_style), Paragraph("Portal CMS (/admin)", table_cell_bold), Paragraph("POST /api/admin/cms-login, GET /api/admin/slow-queries, GET /api/admin/error-logs", table_cell_style), Paragraph("<font color='#059669'><b>PASS (200 OK)</b></font>", table_cell_style)],
+        [Paragraph("11", table_cell_style), Paragraph("Portal CMS (/admin)", table_cell_bold), Paragraph("POST /api/admin/cms-login, GET /api/admin/slow-queries (Endpoint+SQL), GET /api/badge-counts", table_cell_style), Paragraph("<font color='#059669'><b>PASS (200 OK)</b></font>", table_cell_style)],
     ]
-    api_table = Table(api_matrix, colWidths=[20, 115, 290, 90])
+    api_table = Table(api_matrix, colWidths=[28, 115, 282, 90], repeatRows=1)
     api_table.setStyle(TableStyle([
         ('BACKGROUND', (0,0), (-1,0), c_secondary),
         ('GRID', (0,0), (-1,-1), 0.5, c_border),
         ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('ALIGN', (0,1), (0,-1), 'CENTER'),
         ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, c_light]),
         ('TOPPADDING', (0,0), (-1,-1), 3),
         ('BOTTOMPADDING', (0,0), (-1,-1), 3),
@@ -451,10 +465,12 @@ def create_report(filename):
         "• <b>Tanda Tangan Manual Standar:</b> Surat Jalan (DO) menggunakan lembar tanda tangan basah fisik konvensional.<br/>"
         "• <b>Format Dokumen Resmi Disinkronkan:</b> Supply (<code>WH/WO</code>), Perakitan (<code>WH/ASSY</code>), TF 1 (<code>ASSY/QC</code>), "
         "TF 2 (<code>WH/QC</code>), Penerimaan Gudang (<code>WH/GR</code>). Jika perakitan ulang, akhiran otomatis <code>.../PU/angka</code>.<br/>"
-        "• <b>Sentralisasi Pengaturan Akun & Akses CMS:</b> Seluruh manajemen akun, matriks hak akses baca/tulis (*read-only / write*) per menu, "
+        "• <b>Sentralisasi Pengaturan Akun &amp; Akses CMS:</b> Seluruh manajemen akun, matriks hak akses baca/tulis (<i>read-only / write</i>) per menu, "
         "serta kontrol izin masuk ke Portal Administrator CMS kini dipusatkan di <code>/admin</code> dengan kontrol dinamis 1-klik.<br/>"
-        "• <b>Dual-Environment Database (Live vs Testing Simulator):</b> Tersedia database testing terisolasi (<code>db_final_assembly_testing</code>) "
-        "yang dapat di-swipe secara instan sewaktu-waktu dari header maupun CMS tanpa mengganggu database produksi live (<code>db_final_assembly</code>)."
+        "• <b>Arsitektur Terisolasi Production &amp; Staging (2 Subdomain + 2 Database cPanel):</b> Fitur pengalihan database internal dinonaktifkan demi keamanan; "
+        "lingkungan Production (<code>finalassy.nanggala.co.id</code> / <code>wwwnangg_finalassy</code>) dipisah total dari Staging Uji Coba "
+        "(<code>staging-finalassy.nanggala.co.id</code> / <code>wwwnangg_finalassy_staging</code>) dengan cookie, <code>APP_KEY</code>, banner penanda amber permanen, "
+        "dan repository GitHub terpisah (<code>NKRI-System.git</code> &amp; <code>NKRI-System-Staging.git</code>)."
     )
 
     story.append(KeepTogether([
@@ -475,7 +491,7 @@ def create_report(filename):
         # Signatures
         Table([
             [
-                Paragraph("<b>Disusun Oleh:</b><br/><br/><br/><br/>( Sistem Final Assembly )<br/>Tanggal: 27/10/2026", ParagraphStyle('Sign1', parent=styles['Normal'], fontName='Helvetica', fontSize=7.5, alignment=1)),
+                Paragraph("<b>Disusun Oleh:</b><br/><br/><br/><br/>( Sistem Final Assembly )<br/>Tanggal: 09/12/2026", ParagraphStyle('Sign1', parent=styles['Normal'], fontName='Helvetica', fontSize=7.5, alignment=1)),
                 Paragraph("<b>Diperiksa & Direview:</b><br/><br/><br/><br/>( _______________________ )<br/>Kepala Produksi / QA", ParagraphStyle('Sign2', parent=styles['Normal'], fontName='Helvetica', fontSize=7.5, alignment=1)),
                 Paragraph("<b>Disetujui Oleh:</b><br/><br/><br/><br/>( _______________________ )<br/>Administrator Sistem", ParagraphStyle('Sign3', parent=styles['Normal'], fontName='Helvetica', fontSize=7.5, alignment=1)),
             ]
