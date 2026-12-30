@@ -521,7 +521,7 @@ class AdminCmsController extends Controller
                 't.created_at as tray_created_at',
                 DB::raw("'QC' as stage"),
                 DB::raw("'qc' as process_stage"),
-            ])
+            ]))
             ->where(function ($w) {
                 $w->where('a.verified_status', 'PENDING_ADMIN_QC')
                   ->orWhere(function ($sub) {
