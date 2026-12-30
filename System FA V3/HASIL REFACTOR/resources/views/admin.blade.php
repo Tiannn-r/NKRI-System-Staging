@@ -11,20 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-          }
-        }
-      }
-    }
-  </script>
+  <!-- Pre-compiled Tailwind CSS (menggantikan Play CDN runtime parser) -->
+  @vite(['resources/css/app.css'])
 
   <!-- FontAwesome 6.5.1 -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -32,14 +20,28 @@
   <!-- Vue 3 CDN -->
   <script src="https://cdn.jsdelivr.net/npm/vue@3.4.21/dist/vue.global.prod.js"></script>
 
-  <!-- Chart.js (Local Bundle with Dynamic CDN Fallback) -->
-  <script src="/chart.min.js"></script>
+  <!-- Helper lazy-load script agar Chart.js hanya diunduh saat dashboard admin dibuka -->
   <script>
-    if (typeof Chart === 'undefined') {
-      const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/chart.js';
-      document.head.appendChild(s);
-    }
+    window.__ensureAdminChartLib = function () {
+      if (typeof Chart !== 'undefined') return Promise.resolve(true);
+      if (window.__adminChartPromise) return window.__adminChartPromise;
+      window.__adminChartPromise = new Promise(function (resolve) {
+        var s = document.createElement('script');
+        s.src = '/chart.min.js';
+        s.async = true;
+        s.onload = function () { resolve(true); };
+        s.onerror = function () {
+          var fb = document.createElement('script');
+          fb.src = 'https://cdn.jsdelivr.net/npm/chart.js';
+          fb.async = true;
+          fb.onload = function () { resolve(true); };
+          fb.onerror = function () { resolve(false); };
+          document.head.appendChild(fb);
+        };
+        document.head.appendChild(s);
+      });
+      return window.__adminChartPromise;
+    };
   </script>
 
   <style>
@@ -2794,7 +2796,9 @@
             renderChartRetryCount = 0;
 
             if (typeof Chart === 'undefined') {
-              setTimeout(() => renderTimeTrendsChart(dailyData), 200);
+              window.__ensureAdminChartLib().then(() => {
+                if (typeof Chart !== 'undefined') renderTimeTrendsChart(dailyData);
+              });
               return;
             }
 
@@ -2959,7 +2963,9 @@
             renderReportChartsRetryCount = 0;
 
             if (typeof Chart === 'undefined') {
-              setTimeout(run, 200);
+              window.__ensureAdminChartLib().then(() => {
+                if (typeof Chart !== 'undefined') run();
+              });
               return;
             }
 

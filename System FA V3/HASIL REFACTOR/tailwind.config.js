@@ -4,6 +4,12 @@ export default {
     "./resources/**/*.blade.php",
     "./resources/**/*.js",
     "./resources/**/*.vue",
+    "./public/js/**/*.js",
+  ],
+  safelist: [
+    {
+      pattern: /^(bg|text|border)-(slate|red|amber|orange|emerald|blue|indigo|purple|rose|sky)-(50|100|200|300|400|500|600|700|800|900)$/,
+    },
   ],
   theme: {
     extend: {

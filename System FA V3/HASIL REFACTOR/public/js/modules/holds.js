@@ -587,7 +587,7 @@
       list = list.filter(item => {
         const isRU = isItemInReassemblyProcess(item);
         if (isRU) return true;
-        const hasTestingRecord = Boolean(item.assy_failure_reasons || item.qc_failure_reasons || item.assy_test_checklist || item.qc_test_checklist || item.qc_tested_at || item.assy_tested_at);
+        const hasTestingRecord = Boolean(item.assy_failure_reasons || item.qc_failure_reasons || item.has_assy_checklist || item.assy_test_checklist || item.qc_test_checklist || item.qc_tested_at || item.assy_tested_at);
         const hasAssyProblem = Boolean(item.assembly_reason || item.reason);
         if (hasAssyProblem && !item.assy_failure_reasons && !item.qc_failure_reasons) {
           return false;
@@ -697,7 +697,7 @@
       if (isQC) return 'Lanjut ke Penerimaan';
       const isTF1 = item.hold_source === 'TESTER_ASSEMBLY' || item.stage === 'TF1' || item.process_stage === 'test_functional_1' ||
         ['Hold', 'Rework'].includes(item.assy_test_status) || ['HOLD_ASSY', 'REWORK_ASSY'].includes(item.qc_status) ||
-        Boolean(item.assy_failure_reasons) || Boolean(item.assy_test_checklist);
+        Boolean(item.assy_failure_reasons) || Boolean(item.has_assy_checklist) || Boolean(item.assy_test_checklist);
       if (isTF1) return 'Lanjut ke TF2';
       return 'Lanjut TF1';
     };
@@ -761,7 +761,7 @@
       if (hs === 'TESTER_ASSEMBLY' || hs === 'QC') return true;
       const stg = String(item.stage || item.process_stage || '').toUpperCase();
       if (stg === 'TF1' || stg === 'QC' || stg === 'TEST_FUNCTIONAL_1') return true;
-      if (item.assy_failure_reasons || item.qc_failure_reasons || item.assy_test_checklist) return true;
+      if (item.assy_failure_reasons || item.qc_failure_reasons || item.has_assy_checklist || item.assy_test_checklist) return true;
       const qcSt = String(item.qc_status || '').toUpperCase();
       const atSt = String(item.assy_test_status || '').toUpperCase();
       if (['HOLD_ASSY', 'HOLD_QC', 'REWORK_ASSY', 'REWORK_QC'].includes(qcSt)) return true;
@@ -865,6 +865,21 @@
           if (item.pending_action_type === 'PENDING_GANTI_PART') {
             item.pending_action_type = '';
           }
+        }
+        // Lazy-load 17-point checklist bila flag has_assy_checklist aktif tetapi payload daftar tidak menyertakannya
+        if (item.has_assy_checklist && (!item.assy_test_checklist || item.assy_test_checklist === '[]') && item.assembly_id) {
+          fetchAPI(`/assembly/${item.assembly_id}/checklist`).then((clRes) => {
+            if (clRes && clRes.ok && clRes.data) {
+              item.assy_test_checklist = clRes.data.assy_test_checklist;
+              item.qc_test_checklist = clRes.data.qc_test_checklist;
+              if (selectedAssemblyItem.value && Number(selectedAssemblyItem.value.assembly_id) === Number(item.assembly_id)) {
+                selectedAssemblyItem.value = { ...item };
+              }
+              if (selectedHoldItem.value && Number(selectedHoldItem.value.assembly_id) === Number(item.assembly_id)) {
+                selectedHoldItem.value = { ...item };
+              }
+            }
+          }).catch(() => {});
         }
       }
       selectedAssemblyItem.value = item;
@@ -972,7 +987,7 @@
 
       const isFromTesting = currentTab.value === 'functional_hold' || Boolean(selectedHoldItem.value) ||
         currentItem.stage === 'QC' || currentItem.process_stage === 'qc' || currentItem.process_stage === 'test_functional_1' ||
-        Boolean(currentItem.assy_test_checklist) || Boolean(currentItem.assy_failure_reasons) || Boolean(currentItem.qc_failure_reasons);
+        Boolean(currentItem.has_assy_checklist) || Boolean(currentItem.assy_test_checklist) || Boolean(currentItem.assy_failure_reasons) || Boolean(currentItem.qc_failure_reasons);
       if (isFromTesting) {
         showHoldDetailModal.value = false;
         showAssemblyDetailModal.value = false;

@@ -21,7 +21,86 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  var _scriptPromises = {};
+
   var Utils = {
+    /**
+     * Lazy-load eksternal script sekali saja (deduplicated Promise cache)
+     */
+    loadScriptOnce: function (src, isLoadedCheck) {
+      try {
+        if (typeof isLoadedCheck === 'function' && isLoadedCheck()) {
+          return Promise.resolve(true);
+        }
+      } catch (_) {}
+      if (_scriptPromises[src]) {
+        return _scriptPromises[src];
+      }
+      _scriptPromises[src] = new Promise(function (resolve, reject) {
+        var existing = document.querySelector('script[data-lazy-src="' + src + '"]');
+        if (existing && existing.getAttribute('data-loaded') === '1') {
+          resolve(true);
+          return;
+        }
+        var s = existing || document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.setAttribute('data-lazy-src', src);
+        s.onload = function () {
+          s.setAttribute('data-loaded', '1');
+          resolve(true);
+        };
+        s.onerror = function (err) {
+          delete _scriptPromises[src];
+          reject(err || new Error('Gagal memuat script: ' + src));
+        };
+        if (!existing) document.head.appendChild(s);
+      });
+      return _scriptPromises[src];
+    },
+
+    ensureChartLib: async function () {
+      if (typeof Chart !== 'undefined') return true;
+      try {
+        await this.loadScriptOnce('/chart.min.js', function () { return typeof Chart !== 'undefined'; });
+      } catch (_) {}
+      if (typeof Chart === 'undefined') {
+        await this.loadScriptOnce('https://cdn.jsdelivr.net/npm/chart.js', function () { return typeof Chart !== 'undefined'; });
+      }
+      return typeof Chart !== 'undefined';
+    },
+
+    ensureExcelLibs: async function () {
+      if (typeof ExcelJS !== 'undefined') return true;
+      try {
+        await this.loadScriptOnce('/exceljs.min.js', function () { return typeof ExcelJS !== 'undefined'; });
+      } catch (_) {}
+      if (typeof ExcelJS === 'undefined' && typeof XLSX === 'undefined') {
+        try {
+          await this.loadScriptOnce('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', function () { return typeof XLSX !== 'undefined'; });
+        } catch (_) {}
+      }
+      return typeof ExcelJS !== 'undefined' || typeof XLSX !== 'undefined';
+    },
+
+    ensureQRCodeLib: async function () {
+      if (typeof window.QRCode !== 'undefined') return true;
+      await this.loadScriptOnce('/qrcode.min.js', function () { return typeof window.QRCode !== 'undefined'; });
+      return typeof window.QRCode !== 'undefined';
+    },
+
+    ensurePdfLibs: async function () {
+      var tasks = [];
+      if (typeof html2canvas === 'undefined') {
+        tasks.push(this.loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', function () { return typeof html2canvas !== 'undefined'; }));
+      }
+      if (typeof window.jspdf === 'undefined') {
+        tasks.push(this.loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', function () { return typeof window.jspdf !== 'undefined'; }));
+      }
+      if (tasks.length > 0) await Promise.all(tasks);
+      return typeof html2canvas !== 'undefined' && typeof window.jspdf !== 'undefined';
+    },
+
     /**
      * Parsing string tanggal ke objek Date dengan timezone WIB (UTC+7)
      */
@@ -311,6 +390,11 @@
           triggerToast('Ekspor Dibatalkan', 'Tidak ada data untuk diekspor ke Excel.', 'warn');
         }
         return false;
+      }
+
+      // Lazy-load ExcelJS / XLSX hanya saat fungsi ekspor dipanggil
+      if (typeof ExcelJS === 'undefined') {
+        try { await Utils.ensureExcelLibs(); } catch (_) {}
       }
 
       // Fallback jika ExcelJS tidak tersedia

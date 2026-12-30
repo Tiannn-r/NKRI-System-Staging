@@ -2970,6 +2970,9 @@
           }
 
           try {
+            if (typeof ExcelJS === 'undefined' && window.utils?.ensureExcelLibs) {
+              await window.utils.ensureExcelLibs();
+            }
             if (typeof ExcelJS === 'undefined') {
               const data = filteredDrillList.value.map((item, idx) => ({
                 'No': idx + 1,

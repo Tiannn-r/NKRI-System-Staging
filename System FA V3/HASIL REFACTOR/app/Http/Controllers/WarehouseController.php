@@ -829,7 +829,6 @@ class WarehouseController extends Controller
                     'assy_doc_number' => $a->assy_doc_number,
                     'assy_test_status' => $a->assy_test_status,
                     'assy_test_checklist' => $a->assy_test_checklist,
-                    'test_checklist' => $a->assy_test_checklist,
                     'assy_failure_reasons' => $a->assy_failure_reasons,
                     'assy_tested_at' => $a->assy_tested_at,
                     'assy_tester_username' => $a->assy_tester_username,

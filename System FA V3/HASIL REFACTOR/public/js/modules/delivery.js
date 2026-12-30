@@ -140,6 +140,10 @@
             const dateStr = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
             const fileName = specificDOId ? `Laporan_DO_${(rows[0]?.do_number || String(specificDOId)).replace(/[\/:*?"<>|\\]/g, '_')}.xlsx` : `Laporan_Delivery_Orders_${dateStr}.xlsx`;
 
+            if (typeof ExcelJS === 'undefined' && window.utils?.ensureExcelLibs) {
+              try { await window.utils.ensureExcelLibs(); } catch (_) {}
+            }
+
             if (typeof ExcelJS === 'undefined') {
               const simpleRows = rows.map((r, idx) => ({
                 'No': idx + 1,
@@ -315,7 +319,11 @@
             const canvas = document.getElementById('doQualityChartCanvas');
             if (!canvas) return;
             if (typeof Chart === 'undefined') {
-              setTimeout(renderDoQualityChart, 250);
+              if (window.utils?.ensureChartLib) {
+                window.utils.ensureChartLib().then(() => renderDoQualityChart()).catch(() => {});
+              } else {
+                setTimeout(renderDoQualityChart, 250);
+              }
               return;
             }
             if (doQualityChartInstance) {
@@ -1139,10 +1147,15 @@
         const renderDOTrackingQRCode = (elementId, doItemOrNumber) => {
           const container = document.getElementById(elementId);
           if (!container) return;
-          container.innerHTML = '';
 
           const trackingUrl = getDOTrackingFullUrl(doItemOrNumber);
           if (!trackingUrl) return;
+
+          if (!window.QRCode && window.utils?.ensureQRCodeLib) {
+            window.utils.ensureQRCodeLib().then(() => renderDOTrackingQRCode(elementId, doItemOrNumber)).catch(() => {});
+            return;
+          }
+          container.innerHTML = '';
 
           // Render High-Resolution QR Code dengan Error Correction L agar modul balok lebih besar & cepat di-scan di ukuran kecil
           if (window.QRCode) {
@@ -1195,6 +1208,10 @@
           if (!snText) return;
           const container = document.getElementById(elementId);
           if (!container) return;
+          if (!window.QRCode && window.utils?.ensureQRCodeLib) {
+            window.utils.ensureQRCodeLib().then(() => renderSNLabelQRCode(elementId, snText)).catch(() => {});
+            return;
+          }
           container.innerHTML = '';
           if (window.QRCode) {
             try {

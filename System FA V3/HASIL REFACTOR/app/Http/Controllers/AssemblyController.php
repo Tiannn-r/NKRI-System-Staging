@@ -2913,6 +2913,48 @@ class AssemblyController extends Controller
 
     }
 
+    /**
+     * Ambil checklist TF1/TF2 lengkap per assembly ID (on-demand lazy load saat detail dibuka)
+     * Endpoint: GET /api/assembly/{id}/checklist
+     */
+    public function getChecklist($id)
+    {
+        $assembly = DB::table('assemblies')
+            ->where('id', (int) $id)
+            ->first(['id', 'assy_test_checklist']);
+
+        if (!$assembly) {
+            return response()->json(['ok' => false, 'error' => 'Data assembly tidak ditemukan'], 404);
+        }
+
+        $tests = DB::table('assembly_tests')
+            ->where('assembly_id', (int) $id)
+            ->whereIn('stage', ['ASSY', 'QC'])
+            ->orderBy('id', 'desc')
+            ->get(['stage', 'test_checklist']);
+
+        $assyChecklist = $assembly->assy_test_checklist;
+        $qcChecklist = '[]';
+
+        foreach ($tests as $t) {
+            if ($t->stage === 'QC' && $qcChecklist === '[]' && !empty($t->test_checklist) && $t->test_checklist !== '[]') {
+                $qcChecklist = $t->test_checklist;
+            }
+            if ($t->stage === 'ASSY' && (empty($assyChecklist) || $assyChecklist === '[]') && !empty($t->test_checklist) && $t->test_checklist !== '[]') {
+                $assyChecklist = $t->test_checklist;
+            }
+        }
+
+        return response()->json([
+            'ok' => true,
+            'data' => [
+                'assembly_id' => (int) $id,
+                'assy_test_checklist' => $assyChecklist ?: '[]',
+                'qc_test_checklist' => $qcChecklist ?: '[]',
+            ],
+        ]);
+    }
+
 }
 
 

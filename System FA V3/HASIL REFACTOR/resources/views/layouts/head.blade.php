@@ -21,31 +21,8 @@
     }
   </script>
 
-  <!-- Suppress Tailwind CDN production warning in console -->
-  <script>
-    (function() {
-      var _w = console.warn;
-      console.warn = function() {
-        if (arguments[0] && typeof arguments[0] === "string" && arguments[0].indexOf("cdn.tailwindcss.com should not be used in production") !== -1) return;
-        _w.apply(console, arguments);
-      };
-    })();
-  </script>
-
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Roboto', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Arial', 'sans-serif'],
-            mono: ['Roboto', 'Arial', 'sans-serif'],
-          }
-        }
-      }
-    }
-  </script>
+  <!-- Pre-compiled Tailwind CSS (menggantikan 400KB Play CDN runtime parser) -->
+  @vite(['resources/css/app.css'])
 
   <!-- FontAwesome 6.5.1 -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -53,28 +30,9 @@
   <!-- Vue 3 CDN -->
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 
-  <!-- Chart.js (Local Bundle with CDN Fallback) -->
-  <script src="/chart.min.js"></script>
-  <script>if (typeof Chart === 'undefined') document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js"><\/script>')</script>
-
-  <!-- ExcelJS for Rich Styled Excel Export (Colors, auto column width, A4 print ready) -->
-  <script src="/exceljs.min.js"></script>
-  <!-- SheetJS (xlsx) fallback -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-
-  <!-- Local QRCode.js (100% offline & tablet friendly) -->
-  <script src="/qrcode.min.js"></script>
-
-  <!-- Local html2pdf.js (100% offline client-side PDF generation) -->
-  <script src="/html2pdf.bundle.min.js"></script>
-
-  <!-- jsPDF + html2canvas: generate PDF 80x20mm langsung (no CSS @page hack) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Heavy libraries (Chart.js, ExcelJS, XLSX, QRCode, html2canvas, jsPDF) dimuat lazy on-demand via utils.js -->
 
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400;1,700&display=swap');
-
     [v-cloak] {
       display: none !important;
     }

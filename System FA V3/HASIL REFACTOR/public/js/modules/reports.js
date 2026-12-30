@@ -1642,6 +1642,10 @@
         return;
       }
 
+      if (typeof ExcelJS === 'undefined' && window.utils?.ensureExcelLibs) {
+        try { await window.utils.ensureExcelLibs(); } catch (_) {}
+      }
+
       if (typeof ExcelJS === 'undefined') {
         const headerRow = columns.map(c => c.header);
         const wsData = [headerRow, ...rawData];

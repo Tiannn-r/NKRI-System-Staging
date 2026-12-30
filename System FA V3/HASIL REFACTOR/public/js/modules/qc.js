@@ -133,9 +133,10 @@
             const res = await fetchAPI('/qc/pending-items');
             if (res.ok) {
               const filterQC = (arr) => (arr || []).filter(isEligibleForQC);
+              const histArr = res.history || res.history_data || [];
               qcPendingList.value = filterQC(res.data);
-              qcHistoryList.value = filterQC(res.history_data);
-              const combined = (res.all_data && res.all_data.length) ? res.all_data : (res.data || []).concat(res.history_data || []);
+              qcHistoryList.value = filterQC(histArr);
+              const combined = (res.all_data && res.all_data.length) ? res.all_data : (res.data || []).concat(histArr);
               qcAllList.value = filterQC(combined);
             }
           } catch (_) { }
@@ -373,6 +374,18 @@
           if (currentTab.value !== 'qc') {
             currentTab.value = 'qc';
           }
+          // Lazy-load 17-point checklist bila item belum membawa assy_test_checklist penuh
+          const targetAssyId = item.assembly_id || (item.id && item.id < 1000000 ? item.id : null);
+          const hasEmptyAssyCl = !item.assy_test_checklist || item.assy_test_checklist === '[]' || (Array.isArray(item.assy_test_checklist) && item.assy_test_checklist.length === 0);
+          if (targetAssyId && hasEmptyAssyCl) {
+            fetchAPI(`/assembly/${targetAssyId}/checklist`).then((clRes) => {
+              if (clRes && clRes.ok && clRes.data && qcTestForm.value && Number(qcTestForm.value.assembly_id) === Number(targetAssyId)) {
+                item.assy_test_checklist = clRes.data.assy_test_checklist;
+                item.qc_test_checklist = clRes.data.qc_test_checklist;
+                qcTestForm.value.assy_test_checklist = parseChecklistHelper(clRes.data.assy_test_checklist, isAssemblyHoldOrRework);
+              }
+            }).catch(() => {});
+          }
           if (item.tray_code) {
             selectedQCTrayCode.value = item.tray_code;
           }
@@ -522,7 +535,8 @@
               res = await fetchAPI(`/qc/items${qp}`);
             }
             if (res && res.ok) {
-              rawItems = (res.data && res.data.length) ? res.data : ((res.all_data && res.all_data.length) ? res.all_data : ((res.history_data || []).concat(res.pending || [])));
+              const histArr = res.history || res.history_data || [];
+              rawItems = (res.data && res.data.length) ? res.data : ((res.all_data && res.all_data.length) ? res.all_data : histArr.concat(res.pending || []));
             }
           } catch (_) { }
         }

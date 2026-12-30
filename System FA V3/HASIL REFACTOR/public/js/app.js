@@ -2342,6 +2342,23 @@
           nextTick(() => {
             renderQRCodeDetail(slot.part15_sn || 'J1100001');
           });
+
+          // Lazy-load 17-point TF1 / QC checklist bila belum terbawa di list laporan (T-08)
+          const targetAssyId = slot.assembly_id || (slot.id && Number(slot.id) < 1000000 ? slot.id : null);
+          const needsLazyChecklist = targetAssyId && (slot.has_qc_checklist || slot.has_assy_checklist) &&
+            ((!slot.qc_test_checklist || slot.qc_test_checklist === '[]') || (!slot.assy_test_checklist || slot.assy_test_checklist === '[]'));
+          if (needsLazyChecklist) {
+            fetchAPI(`/assembly/${targetAssyId}/checklist`).then((clRes) => {
+              if (clRes && clRes.ok && clRes.data && activeDetailSlot.value &&
+                  Number(activeDetailSlot.value.assembly_id || activeDetailSlot.value.id) === Number(targetAssyId)) {
+                slot.assy_test_checklist = clRes.data.assy_test_checklist;
+                slot.qc_test_checklist = clRes.data.qc_test_checklist;
+                slot.has_assy_checklist = 0;
+                slot.has_qc_checklist = 0;
+                openDetailModal(slot, index, context);
+              }
+            }).catch(() => {});
+          }
         };
 
         const isTF1ResultCardVisible = (slot) => {

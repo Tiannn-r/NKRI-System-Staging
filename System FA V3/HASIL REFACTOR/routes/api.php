@@ -112,6 +112,7 @@ Route::get('/gudang/returned-tray-detail', [WarehouseController::class, 'getRetu
 // 4. ASSEMBLY WORKSTATION (MEJA PERAKITAN)
 // ==========================================
 Route::prefix('assembly')->group(function () {
+    Route::get('/{id}/checklist', [AssemblyController::class, 'getChecklist'])->whereNumber('id');
     Route::post('/start-set', [AssemblyController::class, 'startSet']);
     Route::post('/clear-in-progress', [AssemblyController::class, 'clearInProgress']);
     Route::post('/save', [AssemblyController::class, 'saveAssembly']);

@@ -167,8 +167,7 @@ class QcController extends Controller
             'data' => $responseData,
             'pending' => $pendingItems,
             'history' => $historyItems,
-            'history_data' => $historyItems,
-            'all_data' => null, // Cegah duplikasi 50 MB; frontend otomatis menggabungkan data + history_data
+            'all_data' => null, // Cegah duplikasi payload; frontend otomatis menggabungkan data + history
         ]);
 
     }
@@ -484,7 +483,9 @@ class QcController extends Controller
 
                 'a.assy_test_status',
 
-                'a.assy_test_checklist',
+                DB::raw("CASE WHEN a.assy_test_checklist IS NOT NULL AND a.assy_test_checklist != '' AND a.assy_test_checklist != '[]' THEN 1 ELSE 0 END as has_assy_checklist"),
+
+                DB::raw("NULL as assy_test_checklist"),
 
                 'a.assy_failure_reasons',
 

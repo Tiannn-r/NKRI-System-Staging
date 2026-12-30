@@ -585,6 +585,10 @@
     const renderQRCodeDetail = (text) => {
       const container = document.getElementById('detail-qrcode-container');
       if (!container) return;
+      if (!window.QRCode && window.utils?.ensureQRCodeLib) {
+        window.utils.ensureQRCodeLib().then(() => renderQRCodeDetail(text)).catch(() => {});
+        return;
+      }
       container.innerHTML = '';
       if (window.QRCode) {
         new window.QRCode(container, {
@@ -604,6 +608,10 @@
     const renderQRCode = (text) => {
       const container = document.getElementById('qrcode-container');
       if (!container) return;
+      if (!window.QRCode && window.utils?.ensureQRCodeLib) {
+        window.utils.ensureQRCodeLib().then(() => renderQRCode(text)).catch(() => {});
+        return;
+      }
       container.innerHTML = '';
       if (window.QRCode) {
         new window.QRCode(container, {
@@ -624,6 +632,10 @@
       if (!snText) return;
       const container = document.getElementById(elementId);
       if (!container) return;
+      if (!window.QRCode && window.utils?.ensureQRCodeLib) {
+        window.utils.ensureQRCodeLib().then(() => renderSNLabelQRCode(elementId, snText)).catch(() => {});
+        return;
+      }
       container.innerHTML = '';
       if (window.QRCode) {
         new window.QRCode(container, {
@@ -670,7 +682,7 @@
       });
     };
 
-    const downloadP9LabelPDF = () => {
+    const downloadP9LabelPDF = async () => {
       const sn = (activeLabelSN.value && activeLabelSN.value.part15_sn) ? activeLabelSN.value.part15_sn : 'Product_P9';
       const safeSN = sn.replace(/[\/\\:*?"<>|]/g, '_');
 
@@ -678,6 +690,10 @@
       if (!labelEl) {
         triggerToast('Perhatian', 'Preview label tidak ditemukan. Buka modal preview terlebih dahulu.', 'warn');
         return;
+      }
+
+      if ((typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') && window.utils?.ensurePdfLibs) {
+        try { await window.utils.ensurePdfLibs(); } catch (_) {}
       }
 
       if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') {
@@ -932,6 +948,9 @@
 
     const downloadBatchLabelsPDF = async () => {
       if (!batchLabelItems.value || batchLabelItems.value.length === 0) return;
+      if ((typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') && window.utils?.ensurePdfLibs) {
+        try { await window.utils.ensurePdfLibs(); } catch (_) {}
+      }
       if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') {
         triggerToast('Perhatian', 'Library PDF belum siap. Silakan refresh halaman.', 'warn');
         return;
@@ -987,6 +1006,9 @@
     const downloadSingleLabelFromBatch = async (item, idx) => {
       const el = document.getElementById('batch-label-card-' + idx);
       if (!el) return;
+      if ((typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') && window.utils?.ensurePdfLibs) {
+        try { await window.utils.ensurePdfLibs(); } catch (_) {}
+      }
       if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') {
         triggerToast('Perhatian', 'Library PDF belum siap.', 'warn');
         return;

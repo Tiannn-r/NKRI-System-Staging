@@ -430,12 +430,27 @@ class AdminCmsController extends Controller
             if ($u->full_name) $allUsersMap[strtolower(trim($u->full_name))] = $u->full_name;
         }
 
+        $assySelectCols = [
+            'a.id', 'a.tray_id', 'a.set_number', 'a.pic_assembly',
+            'a.part15_sn', 'a.part12_sn', 'a.part1_sn', 'a.status', 'a.reason',
+            'a.rework_reason', 'a.defective_parts', 'a.original_assembly_status', 'a.lifecycle_path',
+            'a.assy_test_status',
+            DB::raw("CASE WHEN a.assy_test_checklist IS NOT NULL AND a.assy_test_checklist != '' AND a.assy_test_checklist != '[]' THEN 1 ELSE 0 END as has_assy_checklist"),
+            'a.assy_failure_reasons', 'a.notes', 'a.assy_tester_username', 'a.assy_tested_at',
+            'a.assy_doc_number', 'a.assy_status_history',
+            'a.qc_status', 'a.qc_failure_reasons', 'a.qc_notes', 'a.qc_inspector_username',
+            'a.qc_tested_by', 'a.qc_tested_at', 'a.qc_doc_number', 'a.qc_status_history',
+            'a.warehouse_receipt_status', 'a.warehouse_receipt_at', 'a.warehouse_receipt_by', 'a.warehouse_doc_number',
+            'a.verified_status', 'a.is_declined', 'a.declined_reason', 'a.is_reregistered',
+            'a.rereg_pending_operator', 'a.rereg_wo_suffix',
+            'a.started_at', 'a.finished_at', 'a.created_at', 'a.updated_at',
+        ];
+
         // Assemblies dari Perakitan, TF1, dan Pengembalian/Receipts (Declined)
         $assyQuery = DB::table('assemblies as a')
             ->whereIn('a.id', $matchingAssyIds)
             ->join('trays as t', 'a.tray_id', '=', 't.id')
-            ->select([
-                'a.*',
+            ->select(array_merge($assySelectCols, [
                 'a.id as assembly_id',
                 't.tray_code',
                 't.source_document_mo',
@@ -447,7 +462,7 @@ class AdminCmsController extends Controller
                 't.pic_warehouse',
                 'a.qc_tested_by as pic_qc',
                 't.created_at as tray_created_at',
-            ])
+            ]))
             ->orderBy('a.id', 'desc')
             ->get()
             ->map(function ($row) {
@@ -492,8 +507,7 @@ class AdminCmsController extends Controller
         // 2. Assemblies dari QC yang bermasalah / PENDING_ADMIN_QC
         $qcQuery = DB::table('assemblies as a')
             ->join('trays as t', 'a.tray_id', '=', 't.id')
-            ->select([
-                'a.*',
+            ->select(array_merge($assySelectCols, [
                 'a.id as assembly_id',
                 't.tray_code',
                 't.source_document_mo',
