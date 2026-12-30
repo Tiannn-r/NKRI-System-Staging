@@ -1485,19 +1485,28 @@
     };
 
     const openTravelerWHQCDoc = async (trayCode) => {
-      if (trayCode) selectedTrayCode.value = trayCode;
-      selectPrintDocType('wh_qc');
+      if (trayCode) {
+        selectedTrayCode.value = trayCode;
+        try { localStorage.setItem('selectedTrayCode', trayCode); } catch (_) {}
+      }
+      selectPrintDocType('wh_qc', { skipFetch: true });
+      navigateTo('traveler', null, false, { skipAutoFetch: true });
       await loadTravelerTray();
-      navigateTo('traveler');
     };
 
     const openTravelerWHGRDoc = async (trayCode) => {
-      if (trayCode) selectedTrayCode.value = trayCode;
-      selectPrintDocType('wh_gr');
-      await loadWarehouseReceiptReports();
-      if (trayCode) selectedTrayCode.value = trayCode;
+      if (trayCode) {
+        selectedTrayCode.value = trayCode;
+        try { localStorage.setItem('selectedTrayCode', trayCode); } catch (_) {}
+      }
+      selectPrintDocType('wh_gr', { skipFetch: true });
+      // T-19: Pindah halaman seketika tanpa menunggu 2x load 5.000+ baris warehouse-receipts;
+      // data hanya dimuat di background bila belum ada di memori.
+      navigateTo('traveler', null, false, { skipAutoFetch: true });
+      if (!warehouseReceiptReports.value || warehouseReceiptReports.value.length === 0) {
+        loadWarehouseReceiptReports();
+      }
       await loadTravelerTray();
-      navigateTo('traveler');
     };
 
     const isCurrentTravelerWHQCVerified = computed(() => {

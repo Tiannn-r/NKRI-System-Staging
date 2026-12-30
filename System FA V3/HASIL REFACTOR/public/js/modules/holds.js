@@ -188,6 +188,22 @@
       return 'Good';
     };
 
+    // T-21: Khusus halaman Hasil Perakitan, pisahkan Hold aktif vs unit ex-Hold yang sudah Good (WH/GR ACCEPTED).
+    // getAssemblyStageStatus tetap mempertahankan original_assembly_status untuk History/Dokumen (#031).
+    const isExHoldCompleted = (it) => {
+      if (!it) return false;
+      const orig = String(it.original_assembly_status || '').trim().toLowerCase();
+      const curr = String(it.status || it.assembly_status || '').trim().toLowerCase();
+      const isRU = getAssemblyStageStatus(it) === 'RU';
+      return orig === 'hold' && curr === 'good' && !isRU;
+    };
+
+    const getProductionHoldStageStatus = (it) => {
+      if (!it) return 'Good';
+      if (isExHoldCompleted(it)) return 'Good';
+      return getAssemblyStageStatus(it);
+    };
+
     const getItemStartTime = (item) => {
       if (!item) return '-';
       if (!isTravelerItemAssembled(item) && !item.started_at) {
@@ -261,7 +277,7 @@
             let scrap_count = 0;
             let declined_count = 0;
             (t.items || []).forEach(it => {
-              const st = getAssemblyStageStatus(it);
+              const st = getProductionHoldStageStatus(it);
               if (st === 'Hold') hold_count++;
               else if (st === 'RU') ru_count++;
               else if (st === 'Rework') rework_count++;
@@ -312,7 +328,7 @@
       trays.forEach(t => {
         totalSets += (t.sets_count || t.items?.length || 0);
         (t.items || []).forEach(it => {
-          const st = getAssemblyStageStatus(it).toUpperCase();
+          const st = getProductionHoldStageStatus(it).toUpperCase();
           const isResolved = !!(it.is_resolved || it.status === 'Selesai' || it.status === 'Dirakit Ulang' || it.verified_status === 'APPROVED' || it.verified_status === 'WAITING_REASSEMBLY' || it.status === 'Scrap_Confirmed');
           if (st === 'HOLD' || st === 'REWORK') {
             totalHold++;
@@ -437,7 +453,7 @@
         const stFilter = assemblyResultsStatusFilter.value.toUpperCase();
         list = list.map(t => {
           const filteredItems = (t.items || []).filter(it => {
-            const itSt = getAssemblyStageStatus(it).toUpperCase();
+            const itSt = getProductionHoldStageStatus(it).toUpperCase();
             if (stFilter === 'GOOD') return itSt === 'GOOD';
             if (stFilter === 'HOLD') return itSt === 'HOLD';
             if (stFilter === 'RU') return itSt === 'RU';
@@ -597,9 +613,18 @@
       return list;
     });
 
+    const isRUFromQC = (item) => {
+      if (!item) return false;
+      const qcSt = String(item.qc_status || '').trim().toUpperCase();
+      return qcSt === 'RU' || qcSt === 'HOLD_QC' || qcSt === 'REWORK_QC' || item.hold_source === 'QC' || (Boolean(item.qc_failure_reasons) && !item.assy_failure_reasons);
+    };
+
     const productionHoldCounts = computed(() => {
       const all = baseProductionHoldList.value || [];
-      const reregistered = all.filter(isItemInReassemblyProcess).length;
+      const ruItems = all.filter(isItemInReassemblyProcess);
+      const reregistered = ruItems.length;
+      const ru_qc = ruItems.filter(isRUFromQC).length;
+      const ru_assy = reregistered - ru_qc;
       const active_hold = all.filter(i => !isItemInReassemblyProcess(i)).length;
       const active_assy = all.filter(i => !isItemInReassemblyProcess(i) && (i.hold_source === 'TESTER_ASSEMBLY' || i.hold_source === 'ASSY')).length;
       const active_qc = all.filter(i => !isItemInReassemblyProcess(i) && i.hold_source === 'QC').length;
@@ -611,6 +636,8 @@
         assy: active_assy,
         qc: active_qc,
         ru: reregistered,
+        ru_assy,
+        ru_qc,
         reregistered
       };
     });
@@ -627,6 +654,12 @@
           }
           if (productionSourceFilter.value === 'RU' || productionSourceFilter.value === 'REREGISTERED') {
             return isItemInReassemblyProcess(item);
+          }
+          if (productionSourceFilter.value === 'RU_ASSY') {
+            return isItemInReassemblyProcess(item) && !isRUFromQC(item);
+          }
+          if (productionSourceFilter.value === 'RU_QC') {
+            return isItemInReassemblyProcess(item) && isRUFromQC(item);
           }
           return item.hold_source === productionSourceFilter.value;
         });
@@ -1427,6 +1460,8 @@
       isTravelerItemAssembled,
       getTravelerItemActualStatus,
       getAssemblyStageStatus,
+      getProductionHoldStageStatus,
+      isExHoldCompleted,
       getItemStartTime,
       getItemFinishTime,
       assemblyResults,

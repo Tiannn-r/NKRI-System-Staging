@@ -292,14 +292,17 @@
       };
     };
 
-    const selectPrintDocType = (type) => {
+    const selectPrintDocType = (type, options = {}) => {
+      const skipFetch = Boolean(options && options.skipFetch);
       activePrintDocType.value = type;
       if (activeAssyQCDocSlot) activeAssyQCDocSlot.value = null;
       showPrintDocTypeDropdown.value = false;
 
       if (type === 'wh_gr') {
         printStatusFilter.value = 'ALL';
-        loadWarehouseReceiptReports();
+        if (!skipFetch && (!warehouseReceiptReports.value || warehouseReceiptReports.value.length === 0)) {
+          loadWarehouseReceiptReports();
+        }
       }
 
       if (type === 'assy_rework') {
@@ -315,10 +318,12 @@
         if (!isCurrentStillValid || (type === 'assy_rework' && !isPUTray(selectedTrayCode.value))) {
           selectedTrayCode.value = validTrays[0].tray_code;
         }
-      } else {
+      } else if (!skipFetch) {
         selectedTrayCode.value = '';
       }
-      loadTravelerTray();
+      if (!skipFetch) {
+        loadTravelerTray();
+      }
     };
 
     const openTravelerPUDoc = async (puTrayCode) => {
@@ -528,8 +533,9 @@
 
     const selectAndPrintTraveler = async (trayCode, docType = 'supply') => {
       selectedTrayCode.value = trayCode;
+      try { localStorage.setItem('selectedTrayCode', trayCode); } catch (_) {}
       activePrintDocType.value = docType;
-      switchTab('traveler');
+      switchTab('traveler', null, false, { skipAutoFetch: true });
       await loadTravelerTray();
     };
 

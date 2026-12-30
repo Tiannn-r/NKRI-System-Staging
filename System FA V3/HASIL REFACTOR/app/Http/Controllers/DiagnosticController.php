@@ -79,78 +79,58 @@ class DiagnosticController extends Controller
         return $this->successResponse($repairResults, '1-Click Auto Repair selesai dijalankan.');
     }
 
+    private const BADGE_CACHE_KEY = 'sidebar_badge_counts_v1';
+
+    /**
+     * Invalidate sidebar badge cache immediately on data mutations (0s stale).
+     */
+    public static function invalidateBadgeCache(): void
+    {
+        try {
+            \Illuminate\Support\Facades\Cache::forget(self::BADGE_CACHE_KEY);
+        } catch (\Throwable $e) {
+            // Ignore cache clear failure
+        }
+    }
+
     /**
      * 5. Ultra-fast Badge Counts untuk Sidebar Navigation & Polling
-     * Menggantikan beban download ratusan MB menjadi query COUNT(*) secepat kilat (0.2 KB)
+     * Konsolidasi 6 query assemblies menjadi 1 query tunggal + Cache 10s dengan instant invalidation (T-15)
      * Endpoint: GET /api/badge-counts
      */
     public function getBadgeCounts()
     {
-        // 1. QC Pending count
-        $qcPending = \Illuminate\Support\Facades\DB::table('assemblies')
-            ->where('status', 'Good')
-            ->where('assy_test_status', 'GOOD')
-            ->whereNotNull('assy_doc_number')
-            ->where(function($q) {
-                $q->where('qc_status', 'PENDING_QC')
-                  ->orWhere('qc_status', 'PENDING')
-                  ->orWhereNull('qc_status');
-            })
-            ->count();
+        $counts = \Illuminate\Support\Facades\Cache::remember(self::BADGE_CACHE_KEY, 10, function () {
+            $assyAgg = \Illuminate\Support\Facades\DB::table('assemblies')
+                ->selectRaw("
+                    SUM(CASE WHEN status = 'Good' AND assy_test_status = 'GOOD' AND assy_doc_number IS NOT NULL AND (qc_status IN ('PENDING_QC', 'PENDING') OR qc_status IS NULL) THEN 1 ELSE 0 END) as qc_pending,
+                    SUM(CASE WHEN status IN ('Hold', 'Scrap') AND (is_reregistered = 0 OR is_reregistered IS NULL) THEN 1 ELSE 0 END) as assembly_notif,
+                    SUM(CASE WHEN assy_test_status IN ('Hold', 'HOLD', 'NOT_GOOD', 'Hold TF 1', 'HOLD TF 1') OR qc_status IN ('HOLD_ASSY', 'HOLD_QC', 'HOLD') THEN 1 ELSE 0 END) as hold_active,
+                    SUM(CASE WHEN status = 'Good' AND qc_status = 'GOOD' AND qc_doc_number IS NOT NULL AND (warehouse_receipt_status IS NULL OR warehouse_receipt_status = 'PENDING') THEN 1 ELSE 0 END) as wh_receipt_pending,
+                    SUM(CASE WHEN status = 'Hold' AND rework_reason IS NOT NULL AND (is_reregistered = 0 OR is_reregistered IS NULL) THEN 1 ELSE 0 END) as pending_reassembly,
+                    SUM(CASE WHEN status = 'Decline' AND is_declined = 1 THEN 1 ELSE 0 END) as admin_pending_sets
+                ")
+                ->first();
 
-        // 2. Assembly results notif count (Hold, Scrap)
-        $assyNotif = \Illuminate\Support\Facades\DB::table('assemblies')
-            ->whereIn('status', ['Hold', 'Scrap'])
-            ->where(function($q) {
-                $q->where('is_reregistered', 0)->orWhereNull('is_reregistered');
-            })
-            ->count();
+            $returnsPending = \Illuminate\Support\Facades\DB::table('trays')
+                ->where('session_status', 'RETURNED_TO_WAREHOUSE')
+                ->where(function ($q) {
+                    $q->where('verified_by_gudang', 0)->orWhereNull('verified_by_gudang');
+                })
+                ->count();
 
-        // 3. Active production holds count
-        $holdActive = \Illuminate\Support\Facades\DB::table('assemblies')
-            ->where(function($q) {
-                $q->whereIn('assy_test_status', ['Hold', 'HOLD', 'NOT_GOOD', 'Hold TF 1', 'HOLD TF 1'])
-                  ->orWhereIn('qc_status', ['HOLD_ASSY', 'HOLD_QC', 'HOLD']);
-            })
-            ->count();
+            $adminPendingRequests = \Illuminate\Support\Facades\DB::table('re_register_requests')->where('status', 'PENDING')->count();
+            $adminPendingReplacements = \Illuminate\Support\Facades\DB::table('part_replacement_requests')->where('status', 'PENDING')->count();
 
-        // 4. Pending returned trays count
-        $returnsPending = \Illuminate\Support\Facades\DB::table('trays')
-            ->where('session_status', 'RETURNED_TO_WAREHOUSE')
-            ->where(function($q) {
-                $q->where('verified_by_gudang', 0)->orWhereNull('verified_by_gudang');
-            })
-            ->count();
+            $qcPending = (int)($assyAgg->qc_pending ?? 0);
+            $assyNotif = (int)($assyAgg->assembly_notif ?? 0);
+            $holdActive = (int)($assyAgg->hold_active ?? 0);
+            $whReceiptPending = (int)($assyAgg->wh_receipt_pending ?? 0);
+            $pendingReassembly = (int)($assyAgg->pending_reassembly ?? 0);
+            $adminPendingSets = (int)($assyAgg->admin_pending_sets ?? 0);
+            $adminPendingTotal = $adminPendingRequests + $adminPendingSets + $adminPendingReplacements;
 
-        // 5. Warehouse receipts pending count
-        $whReceiptPending = \Illuminate\Support\Facades\DB::table('assemblies')
-            ->where('status', 'Good')
-            ->where('qc_status', 'GOOD')
-            ->whereNotNull('qc_doc_number')
-            ->where(function($q) {
-                $q->whereNull('warehouse_receipt_status')
-                  ->orWhere('warehouse_receipt_status', 'PENDING');
-            })
-            ->count();
-
-        // 6. Pending reassembly count
-        $pendingReassembly = \Illuminate\Support\Facades\DB::table('assemblies')
-            ->where('status', 'Hold')
-            ->whereNotNull('rework_reason')
-            ->where(function($q) {
-                $q->where('is_reregistered', 0)->orWhereNull('is_reregistered');
-            })
-            ->count();
-
-        // 7. Admin pending counts
-        $adminPendingRequests = \Illuminate\Support\Facades\DB::table('re_register_requests')->where('status', 'PENDING')->count();
-        $adminPendingSets = \Illuminate\Support\Facades\DB::table('assemblies')->where('status', 'Decline')->where('is_declined', 1)->count();
-        $adminPendingReplacements = \Illuminate\Support\Facades\DB::table('part_replacement_requests')->where('status', 'PENDING')->count();
-        $adminPendingTotal = $adminPendingRequests + $adminPendingSets + $adminPendingReplacements;
-
-        return response()->json([
-            'ok' => true,
-            'counts' => [
+            return [
                 'qc_pending' => $qcPending,
                 'assembly_notif' => $assyNotif,
                 'hold_active' => $holdActive,
@@ -161,7 +141,12 @@ class DiagnosticController extends Controller
                 'admin_pending_sets' => $adminPendingSets,
                 'admin_pending_replacements' => $adminPendingReplacements,
                 'admin_pending_total' => $adminPendingTotal,
-            ]
+            ];
+        });
+
+        return response()->json([
+            'ok' => true,
+            'counts' => $counts,
         ]);
     }
 }

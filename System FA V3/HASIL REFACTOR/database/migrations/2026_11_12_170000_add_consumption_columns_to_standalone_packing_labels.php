@@ -14,7 +14,10 @@ return new class extends Migration
         if (Schema::hasTable('standalone_packing_labels')) {
             Schema::table('standalone_packing_labels', function (Blueprint $table) {
                 if (!Schema::hasColumn('standalone_packing_labels', 'delivery_order_id')) {
-                    $table->unsignedBigInteger('delivery_order_id')->nullable()->after('pl_mode');
+                    $col = $table->unsignedBigInteger('delivery_order_id')->nullable();
+                    if (Schema::hasColumn('standalone_packing_labels', 'pl_mode')) {
+                        $col->after('pl_mode');
+                    }
                     $table->index('delivery_order_id', 'idx_spl_do_id');
                 }
                 if (!Schema::hasColumn('standalone_packing_labels', 'is_consumed')) {

@@ -18,10 +18,20 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->preventRequestForgery(except: [
             'api/*',
         ]);
+
+        // T-15: Auto-reset badge cache immediately on successful API write requests (0s stale)
+        $middleware->api(append: [
+            \App\Http\Middleware\InvalidateBadgeCacheOnWrite::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        // Log all uncaught exceptions to SystemErrorLog for the /admin diagnostics dashboard
+        // Log all uncaught exceptions to SystemErrorLog with re-entrancy guard & file log fallback (T-01)
         $exceptions->reportable(function (Throwable $e) {
+            static $isLoggingException = false;
+            if ($isLoggingException) {
+                return;
+            }
+            $isLoggingException = true;
             try {
                 if (class_exists(\App\Models\SystemErrorLog::class)) {
                     \App\Models\SystemErrorLog::create([
@@ -32,12 +42,15 @@ return Application::configure(basePath: dirname(__DIR__))
                         'trace' => substr($e->getTraceAsString(), 0, 5000),
                         'endpoint' => request()->path(),
                         'method' => request()->method(),
-                        'username' => auth()->user()?->username ?? 'unauthenticated',
+                        'username' => auth()->check() ? (auth()->user()?->username ?? 'unauthenticated') : 'unauthenticated',
                         'ip_address' => request()->ip(),
                     ]);
                 }
             } catch (\Throwable $loggingError) {
-                // Ignore if database connection is failing
+                // Fallback to file log if database connection is failing
+                @error_log('[SystemErrorLog DB fallback] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+            } finally {
+                $isLoggingException = false;
             }
         });
     })->create();

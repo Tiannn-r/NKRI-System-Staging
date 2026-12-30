@@ -516,141 +516,97 @@ class WarehouseController extends Controller
 
 
             $now = now();
-
-
-
             $actorData = $this->resolveActor($request);
             $actor = $actorData['full_name'];
 
-
-
+            // T-02: Batch lockForUpdate per part_type dengan urutan konsisten (indeks uq_master_stocks_sn_type)
+            // menghindari 66x full-table-scan gap lock akibat OR REPLACE(sn, '.', '').
+            $requestedItems = [];
+            $groupedByType = [];
             foreach ($request->parts as $p) {
-
-
-
                 $ptype = (string)$p['part_type'];
-
-
-
                 $sn = trim((string)$p['sn']);
-
-
-
-                // Validasi dan lock row master stock
-
-
-
-                $stock = MasterStock::where('part_type', $ptype)
-
-
-
-                    ->where(function ($w) use ($sn) {
-
-
-
-                        $w->where('sn', $sn)
-
-
-
-                          ->orWhere(DB::raw("REPLACE(sn, '.', '')"), str_replace('.', '', $sn));
-
-
-
-                    })
-
-
-
-                    ->lockForUpdate() // InnoDB row-level locking
-
-
-
-                    ->first();
-
-
-
-                if (!$stock) {
-
-
-
-                    return $this->errorResponse("Part {$ptype} SN {$sn} tidak terdaftar di Master Stok!", 400);
-
-
-
+                $norm = str_replace('.', '', $sn);
+                $requestedItems[] = ['part_type' => $ptype, 'sn' => $sn, 'norm' => $norm];
+                $groupedByType[$ptype][$sn] = true;
+                if ($norm !== $sn) {
+                    $groupedByType[$ptype][$norm] = true;
                 }
-
-
-
-                // VALIDASI MUTLAK: Part wajib berstatus 'Tersedia' dan belum teralokasi ke tray manapun
-
-
-
-                if ($stock->status !== 'Tersedia' || !empty($stock->allocated_tray_id)) {
-
-
-
-                    return $this->errorResponse("Part {$ptype} SN {$sn} tidak dapat dialokasikan karena status saat ini adalah '{$stock->status}' atau sedang terikat pada baki lain!", 400);
-
-
-
-                }
-
-
-
-                $stock->update([
-
-
-
-                    'status' => 'Supplied',
-
-
-
-                    'allocated_tray_id' => $tray->id,
-
-
-
-                    'allocated_at' => $now,
-
-
-
-                ]);
-
-
-
-                $partsData[] = [
-
-
-
-                    'tray_id' => $tray->id,
-
-
-
-                    'part_type' => $ptype,
-
-
-
-                    'sn' => $sn,
-
-
-
-                    'status' => 'Supplied',
-
-
-
-                    'created_at' => $now,
-
-
-
-                    'updated_at' => $now,
-
-
-
-                ];
-
-
-
             }
 
+            $stockByExactKey = [];
+            $stockByNormKey = [];
+            ksort($groupedByType);
+            foreach ($groupedByType as $ptype => $snSet) {
+                $snList = array_keys($snSet);
+                sort($snList, SORT_STRING);
+                $lockedRows = MasterStock::where('part_type', $ptype)
+                    ->whereIn('sn', $snList)
+                    ->orderBy('id', 'asc')
+                    ->lockForUpdate()
+                    ->get();
+                foreach ($lockedRows as $row) {
+                    $stockByExactKey["{$ptype}|{$row->sn}"] = $row;
+                    $stockByNormKey["{$ptype}|" . str_replace('.', '', $row->sn)] = $row;
+                }
+            }
 
+            // Fallback hanya untuk SN bertitik di DB yang tidak cocok persis (cari ID tanpa FOR UPDATE lalu lock per ID)
+            $fallbackIds = [];
+            foreach ($requestedItems as $item) {
+                $exactKey = "{$item['part_type']}|{$item['sn']}";
+                $normKey = "{$item['part_type']}|{$item['norm']}";
+                if (!isset($stockByExactKey[$exactKey]) && !isset($stockByNormKey[$normKey])) {
+                    $candId = MasterStock::where('part_type', $item['part_type'])
+                        ->whereRaw("REPLACE(sn, '.', '') = ?", [$item['norm']])
+                        ->value('id');
+                    if ($candId) {
+                        $fallbackIds[] = (int)$candId;
+                    }
+                }
+            }
+            if (!empty($fallbackIds)) {
+                $fallbackIds = array_values(array_unique($fallbackIds));
+                sort($fallbackIds);
+                foreach (MasterStock::whereIn('id', $fallbackIds)->orderBy('id', 'asc')->lockForUpdate()->get() as $row) {
+                    $stockByExactKey["{$row->part_type}|{$row->sn}"] = $row;
+                    $stockByNormKey["{$row->part_type}|" . str_replace('.', '', $row->sn)] = $row;
+                }
+            }
+
+            $lockedIdsToUpdate = [];
+            foreach ($requestedItems as $item) {
+                $ptype = $item['part_type'];
+                $sn = $item['sn'];
+                $stock = $stockByExactKey["{$ptype}|{$sn}"] ?? ($stockByNormKey["{$ptype}|{$item['norm']}"] ?? null);
+
+                if (!$stock) {
+                    return $this->errorResponse("Part {$ptype} SN {$sn} tidak terdaftar di Master Stok!", 400);
+                }
+
+                // VALIDASI MUTLAK: Part wajib berstatus 'Tersedia' dan belum teralokasi ke tray manapun
+                if ($stock->status !== 'Tersedia' || !empty($stock->allocated_tray_id)) {
+                    return $this->errorResponse("Part {$ptype} SN {$sn} tidak dapat dialokasikan karena status saat ini adalah '{$stock->status}' atau sedang terikat pada baki lain!", 400);
+                }
+
+                $lockedIdsToUpdate[] = $stock->id;
+                $partsData[] = [
+                    'tray_id' => $tray->id,
+                    'part_type' => $ptype,
+                    'sn' => $stock->sn,
+                    'status' => 'Supplied',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+
+            if (!empty($lockedIdsToUpdate)) {
+                MasterStock::whereIn('id', $lockedIdsToUpdate)->update([
+                    'status' => 'Supplied',
+                    'allocated_tray_id' => $tray->id,
+                    'allocated_at' => $now,
+                ]);
+            }
 
             Part::insert($partsData);
 

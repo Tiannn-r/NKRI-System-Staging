@@ -3,14 +3,16 @@ deployment:
   tasks:
     - export BACKENDPATH=/home/wwwnangg/staging_finalassy
     - export PUBLICPATH=/home/wwwnangg/public_html/staging-finalassy.nanggala.co.id
-    - /bin/cp -a "System FA V3/HASIL REFACTOR/app" $BACKENDPATH/
-    - /bin/cp -a "System FA V3/HASIL REFACTOR/bootstrap" $BACKENDPATH/
-    - /bin/rm -f $BACKENDPATH/bootstrap/cache/*.php
-    - /bin/cp -a "System FA V3/HASIL REFACTOR/config" $BACKENDPATH/
-    - /bin/cp -a "System FA V3/HASIL REFACTOR/database" $BACKENDPATH/
-    - /bin/cp -a "System FA V3/HASIL REFACTOR/resources" $BACKENDPATH/
-    - /bin/cp -a "System FA V3/HASIL REFACTOR/routes" $BACKENDPATH/
-    - /bin/cp -a "System FA V3/HASIL REFACTOR/composer.json" $BACKENDPATH/
-    - /bin/cp -a "System FA V3/HASIL REFACTOR/composer.lock" $BACKENDPATH/
-    - /bin/cp -a "System FA V3/HASIL REFACTOR/public/js" $PUBLICPATH/
-    - /bin/cp -a "System FA V3/HASIL REFACTOR/public/." $BACKENDPATH/public/
+    - /bin/mkdir -p $BACKENDPATH $PUBLICPATH
+    - /usr/bin/rsync -a --delete "System FA V3/HASIL REFACTOR/app/" "$BACKENDPATH/app/"
+    - /usr/bin/rsync -a --exclude="cache/*.php" "System FA V3/HASIL REFACTOR/bootstrap/" "$BACKENDPATH/bootstrap/"
+    - /usr/bin/rsync -a --delete "System FA V3/HASIL REFACTOR/config/" "$BACKENDPATH/config/"
+    - /usr/bin/rsync -a --delete "System FA V3/HASIL REFACTOR/database/" "$BACKENDPATH/database/"
+    - /usr/bin/rsync -a --delete "System FA V3/HASIL REFACTOR/resources/" "$BACKENDPATH/resources/"
+    - /usr/bin/rsync -a --delete "System FA V3/HASIL REFACTOR/routes/" "$BACKENDPATH/routes/"
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/composer.json" "$BACKENDPATH/"
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/composer.lock" "$BACKENDPATH/"
+    - /usr/bin/rsync -a --exclude="index.php" --exclude=".htaccess" --exclude="uploads/" --exclude="storage/" --exclude="error_log" "System FA V3/HASIL REFACTOR/public/" "$PUBLICPATH/"
+    - /usr/bin/rsync -a --exclude="index.php" --exclude=".htaccess" --exclude="uploads/" --exclude="storage/" "System FA V3/HASIL REFACTOR/public/" "$BACKENDPATH/public/"
+    - /bin/rm -f "$BACKENDPATH/bootstrap/cache/"*.php
+    - PHP_BIN=$(command -v ea-php83 || command -v /opt/cpanel/ea-php83/root/usr/bin/php || command -v php || echo php); $PHP_BIN "$BACKENDPATH/artisan" config:cache && $PHP_BIN "$BACKENDPATH/artisan" route:cache && $PHP_BIN "$BACKENDPATH/artisan" view:cache || true

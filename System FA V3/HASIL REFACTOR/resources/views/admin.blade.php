@@ -3211,7 +3211,10 @@
           }
         };
 
+        let isFetchingDashboardStats = false;
         const loadDashboardStats = async (isSilent = false) => {
+          if (isFetchingDashboardStats) return;
+          isFetchingDashboardStats = true;
           if (!isSilent) {
             dashboardStats.value.loading = true;
             loadingProgress.value = {
@@ -3496,6 +3499,7 @@
           } catch (e) {
             console.error('Error loadDashboardStats:', e);
           } finally {
+            isFetchingDashboardStats = false;
             dashboardStats.value.loading = false;
             const now = new Date();
             const pad = (n) => String(n).padStart(2, '0');
@@ -3513,7 +3517,7 @@
         const startAutoUpdate = () => {
           if (autoUpdateTimer) clearInterval(autoUpdateTimer);
           autoUpdateTimer = setInterval(() => {
-            if (isCmsAuthenticated.value && document.visibilityState === 'visible' && !dashboardStats.value.loading && (activeTab.value === 'dashboard' || activeTab.value === 'reports_kpi')) {
+            if (isCmsAuthenticated.value && document.visibilityState === 'visible' && !isFetchingDashboardStats && !dashboardStats.value.loading && (activeTab.value === 'dashboard' || activeTab.value === 'reports_kpi')) {
               loadDashboardStats(true);
             }
           }, 30000);
@@ -3771,17 +3775,18 @@
             }
           }
 
-          // Real-time tab listeners for background sync
-          document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' && isCmsAuthenticated.value && (activeTab.value === 'dashboard' || activeTab.value === 'reports_kpi')) {
-              loadDashboardStats(true);
-            }
-          });
-          window.addEventListener('focus', () => {
-            if (isCmsAuthenticated.value && (activeTab.value === 'dashboard' || activeTab.value === 'reports_kpi')) {
-              loadDashboardStats(true);
-            }
-          });
+          // Real-time tab listeners for background sync (debounced 1500ms so visibilitychange + focus don't fire 12 requests)
+          let focusSyncDebounce = null;
+          const scheduleFocusSync = () => {
+            if (!isCmsAuthenticated.value || document.visibilityState !== 'visible') return;
+            if (activeTab.value !== 'dashboard' && activeTab.value !== 'reports_kpi') return;
+            if (focusSyncDebounce) clearTimeout(focusSyncDebounce);
+            focusSyncDebounce = setTimeout(() => {
+              if (!isFetchingDashboardStats) loadDashboardStats(true);
+            }, 1500);
+          };
+          document.addEventListener('visibilitychange', scheduleFocusSync);
+          window.addEventListener('focus', scheduleFocusSync);
         });
 
         // Authentication Methods

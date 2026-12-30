@@ -1873,7 +1873,7 @@ class AssemblyController extends Controller
 
             $traysDict[$tid]['sets_count']++;
 
-            $st = strtoupper(trim((string)($row->original_assembly_status ?: $row->status ?: 'Good')));
+            $st = strtoupper(trim((string)($row->status ?: 'Good')));
 
             if ($st === 'HOLD') {
                 $traysDict[$tid]['hold_count']++;

@@ -877,7 +877,7 @@
           return TAB_CLEAN_URLS[tab] || ('/' + tab);
         };
 
-        const navigateTo = (tab, subTab = null, isFromPopState = false) => {
+        const navigateTo = (tab, subTab = null, isFromPopState = false, navOptions = {}) => {
           isMobileMenuOpen.value = false;
           if (tab === 'add_part') {
             navigateTo('users', 'add_part', isFromPopState);
@@ -1038,18 +1038,25 @@
                 loadProductionProducts();
               }
             } else if (tab === 'traveler') {
-              loadTrays().then(() => {
-                const savedCode = localStorage.getItem('selectedTrayCode');
-                const validTrays = filteredPrintTrays.value || [];
-                if (savedCode && validTrays.some(t => t.tray_code === savedCode)) {
-                  selectedTrayCode.value = savedCode;
-                } else if (validTrays.length > 0) {
-                  selectedTrayCode.value = validTrays[0].tray_code;
-                } else if (traysList.value.length && (!selectedTrayCode.value || !traysList.value.some(t => t.tray_code === selectedTrayCode.value))) {
-                  selectedTrayCode.value = traysList.value[0].tray_code;
-                }
-                loadTravelerTray();
-              });
+              if (!navOptions || !navOptions.skipAutoFetch) {
+                const explicitTray = selectedTrayCode.value;
+                loadTrays().then(() => {
+                  const savedCode = localStorage.getItem('selectedTrayCode');
+                  const validTrays = filteredPrintTrays.value || [];
+                  if (explicitTray && validTrays.some(t => t.tray_code === explicitTray)) {
+                    selectedTrayCode.value = explicitTray;
+                  } else if (savedCode && validTrays.some(t => t.tray_code === savedCode)) {
+                    selectedTrayCode.value = savedCode;
+                  } else if (validTrays.length > 0) {
+                    selectedTrayCode.value = validTrays[0].tray_code;
+                  } else if (traysList.value.length && (!selectedTrayCode.value || !traysList.value.some(t => t.tray_code === selectedTrayCode.value))) {
+                    selectedTrayCode.value = traysList.value[0].tray_code;
+                  }
+                  loadTravelerTray();
+                });
+              } else if (!traysList.value || traysList.value.length === 0) {
+                loadTrays();
+              }
             } else if (tab === 'warehouse_receipt') {
               loadWarehouseReceiptReports();
             }
@@ -1759,6 +1766,7 @@
           loadAssemblyTray,
           assemblyPollTimer,
           startAssemblyAutoPoll,
+          stopAssemblyAutoPoll = _nullAssyFn,
           activeModalIndex,
           assyForm,
           setStartTimeNow,
@@ -2057,8 +2065,8 @@
         // Assembly Live Polling Timer moved to public/js/modules/assembly.js (Fase 2E)
 
         // Tab Switching — Unified through navigateTo so history is always tracked
-        const switchTab = (tab, subTab = null, isFromPopState = false) => {
-          navigateTo(tab, subTab, isFromPopState);
+        const switchTab = (tab, subTab = null, isFromPopState = false, navOptions = {}) => {
+          navigateTo(tab, subTab, isFromPopState, navOptions);
         };
 
         // Load Data Helpers
@@ -2488,7 +2496,11 @@
 
         onUnmounted(() => {
           if (liveClockTimer) clearInterval(liveClockTimer);
-          if (assemblyPollTimer) clearInterval(assemblyPollTimer);
+          if (typeof stopAssemblyAutoPoll === 'function') stopAssemblyAutoPoll();
+          if (globalBadgePollTimer) {
+            clearInterval(globalBadgePollTimer);
+            globalBadgePollTimer = null;
+          }
         });
 
         // Formatting & Badge Helpers
@@ -3333,13 +3345,15 @@
 
         // Multi-Category Reports & Traceability methods moved to public/js/modules/reports.js (Fase 2H)
 
+        let isBadgePollingInFlight = false;
         const refreshAllMenuBadges = async (isInitial = false) => {
-          if (!localStorage.getItem('token')) return;
+          if (!localStorage.getItem('token') || isBadgePollingInFlight) return;
           if (!isInitial && document.hidden) return;
           if (!isInitial && document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
           if (!isInitial && inputDropdown && inputDropdown.value && inputDropdown.value.isOpen) return;
           if (!isInitial && ((showStatusDrillModal && showStatusDrillModal.value) || (showMasterPartTrackingModal && showMasterPartTrackingModal.value))) return;
 
+          isBadgePollingInFlight = true;
           try {
             const res = await fetchAPI('/badge-counts');
             if (res && res.ok && res.counts) {
@@ -3347,6 +3361,8 @@
             }
           } catch (e) {
             console.error('Error in refreshAllMenuBadges:', e);
+          } finally {
+            isBadgePollingInFlight = false;
           }
         };
 
@@ -3360,10 +3376,8 @@
             refreshAllMenuBadges(false);
 
             if (!document.hidden && localStorage.getItem('token')) {
-              if (currentTab.value === 'production_hold' || currentTab.value === 'functional_hold') {
-                loadProductionProducts();
-              }
-              if ((currentTab.value === 'assembly' || currentTab.value === 'assy_testing') && selectedTrayCode.value) {
+              // T-06: Jangan duplikasi poll /api/assembly/tray saat di tab assembly (sudah ditangani assemblyPollTimer 5s)
+              if (currentTab.value === 'assy_testing' && selectedTrayCode.value) {
                 if (!document.activeElement || (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA')) {
                   loadAssemblyTray();
                 }

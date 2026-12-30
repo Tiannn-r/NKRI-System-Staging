@@ -429,50 +429,89 @@
     };
 
     let assemblyPollTimer = null;
-    const startAssemblyAutoPoll = () => {
-      if (assemblyPollTimer) clearInterval(assemblyPollTimer);
-      assemblyPollTimer = setInterval(() => {
-        if (currentTab.value === 'assembly' && selectedTrayCode.value && activeModalIndex.value === null && !showPauseModal.value && !showSessionModal.value) {
-          fetchAPI(`/assembly/tray?code=${encodeURIComponent(selectedTrayCode.value)}`)
-            .then(json => {
-              if (json && json.ok && json.data) {
-                currentTray.value = json.data.tray;
-                currentTrayParts.value = json.data.parts;
-                currentTrayAssemblies.value = json.data.assemblies;
+    let isAssemblyPollingInFlight = false;
+    let isAssemblyPollingActive = false;
 
-                if (json.data.active_downtime) {
-                  isWorkstationPaused.value = json.data.active_downtime.is_paused;
-                  activePauseReason.value = json.data.active_downtime.reason || 'Jeda Operasional';
-                  activeDowntimeId.value = json.data.active_downtime.downtime_id;
-                  pausedDurationSeconds.value = json.data.active_downtime.elapsed_seconds || 0;
-                  if (json.data.active_downtime.paused_at) {
-                    pausedStartTime.value = new Date(json.data.active_downtime.paused_at);
-                  }
-                } else {
-                  isWorkstationPaused.value = false;
-                  activePauseReason.value = '';
-                  activeDowntimeId.value = null;
-                  pausedDurationSeconds.value = 0;
-                  pausedStartTime.value = null;
-                }
+    const scheduleAssemblyPoll = () => {
+      if (!isAssemblyPollingActive) return;
+      if (assemblyPollTimer) clearTimeout(assemblyPollTimer);
+      assemblyPollTimer = setTimeout(async () => {
+        if (!isAssemblyPollingActive) return;
+        const canPoll = !document.hidden &&
+          currentTab.value === 'assembly' &&
+          selectedTrayCode.value &&
+          activeModalIndex.value === null &&
+          !showPauseModal.value &&
+          !showSessionModal.value &&
+          (!document.activeElement || !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName));
 
-                if (json.data.in_progress) {
-                  const inp = json.data.in_progress;
-                  inProgressMap.value[inp.set_number] = {
-                    started_at: inp.started_at,
-                    part15: inp.part15 || '',
-                    part1: inp.part1 || '',
-                    part12: inp.part12 || '',
-                    operator: inp.operator || ''
-                  };
-                } else if (userRole.value === 'gudang') {
-                  inProgressMap.value = {};
+        if (canPoll && !isAssemblyPollingInFlight) {
+          isAssemblyPollingInFlight = true;
+          try {
+            const json = await fetchAPI(`/assembly/tray?code=${encodeURIComponent(selectedTrayCode.value)}`);
+            if (json && json.ok && json.data) {
+              currentTray.value = json.data.tray;
+              currentTrayParts.value = json.data.parts;
+              currentTrayAssemblies.value = json.data.assemblies;
+
+              if (json.data.active_downtime) {
+                isWorkstationPaused.value = json.data.active_downtime.is_paused;
+                activePauseReason.value = json.data.active_downtime.reason || 'Jeda Operasional';
+                activeDowntimeId.value = json.data.active_downtime.downtime_id;
+                pausedDurationSeconds.value = json.data.active_downtime.elapsed_seconds || 0;
+                if (json.data.active_downtime.paused_at) {
+                  pausedStartTime.value = new Date(json.data.active_downtime.paused_at);
                 }
+              } else {
+                isWorkstationPaused.value = false;
+                activePauseReason.value = '';
+                activeDowntimeId.value = null;
+                pausedDurationSeconds.value = 0;
+                pausedStartTime.value = null;
               }
-            })
-            .catch(() => { });
+
+              if (json.data.in_progress) {
+                const inp = json.data.in_progress;
+                inProgressMap.value[inp.set_number] = {
+                  started_at: inp.started_at,
+                  part15: inp.part15 || '',
+                  part1: inp.part1 || '',
+                  part12: inp.part12 || '',
+                  operator: inp.operator || ''
+                };
+              } else if (userRole.value === 'gudang') {
+                inProgressMap.value = {};
+              }
+            }
+          } catch (_) {
+            // Silent error on background polling
+          } finally {
+            isAssemblyPollingInFlight = false;
+          }
         }
-      }, 3500);
+        scheduleAssemblyPoll();
+      }, 5000);
+    };
+
+    const startAssemblyAutoPoll = () => {
+      isAssemblyPollingActive = true;
+      if (assemblyPollTimer) {
+        clearTimeout(assemblyPollTimer);
+        assemblyPollTimer = null;
+      }
+      scheduleAssemblyPoll();
+    };
+
+    const stopAssemblyAutoPoll = () => {
+      isAssemblyPollingActive = false;
+      if (assemblyPollTimer) {
+        clearTimeout(assemblyPollTimer);
+        assemblyPollTimer = null;
+      }
+      if (pauseTickerTimer) {
+        clearInterval(pauseTickerTimer);
+        pauseTickerTimer = null;
+      }
     };
 
     // ===================================================================
@@ -1048,7 +1087,7 @@
     };
 
     // Live interval for pause duration ticker
-    setInterval(() => {
+    let pauseTickerTimer = setInterval(() => {
       if (isWorkstationPaused.value && pausedStartTime.value) {
         const elapsed = Math.floor((new Date().getTime() - pausedStartTime.value.getTime()) / 1000);
         pausedDurationSeconds.value = Math.max(0, elapsed);
@@ -1169,6 +1208,7 @@
       loadAssemblyTray,
       assemblyPollTimer,
       startAssemblyAutoPoll,
+      stopAssemblyAutoPoll,
       activeModalIndex,
       assyForm,
       setStartTimeNow,

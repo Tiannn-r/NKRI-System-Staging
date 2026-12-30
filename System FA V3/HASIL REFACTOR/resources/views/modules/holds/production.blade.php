@@ -317,28 +317,28 @@
                           Set #{{ it.set_number }}
                         </span>
                         <!-- Status Badge (Pure Assembly Status) -->
-                        <span v-if="isItemPendingAdmin(it) && getAssemblyStageStatus(it) !== 'Good'"
+                        <span v-if="isItemPendingAdmin(it) && getProductionHoldStageStatus(it) !== 'Good'"
                           class="px-2 py-0.5 rounded-md text-[10.5px] font-black uppercase bg-amber-100 text-amber-900 border border-amber-300 inline-flex items-center gap-1">
                           <i class="fa-solid fa-clock-rotate-left text-[9px]"></i> MENUNGGU VERIFIKASI
                         </span>
                         <span
-                          v-else-if="getAssemblyStageStatus(it) === 'Declined'"
+                          v-else-if="getProductionHoldStageStatus(it) === 'Declined'"
                           class="px-2 py-0.5 rounded-md text-[10.5px] font-black uppercase bg-rose-100 text-rose-900 border border-rose-300 inline-flex items-center gap-1">
                           <i class="fa-solid fa-circle-xmark text-[9px]"></i> DECLINED
                         </span>
-                        <span v-else-if="getAssemblyStageStatus(it) === 'RU'"
+                        <span v-else-if="getProductionHoldStageStatus(it) === 'RU'"
                           class="px-2 py-0.5 rounded-md text-[10.5px] font-black uppercase bg-indigo-100 text-indigo-900 border border-indigo-300 inline-flex items-center gap-1">
                           <i class="fa-solid fa-arrows-rotate text-[9px]"></i> RU
                         </span>
-                        <span v-else-if="getAssemblyStageStatus(it) === 'Good'"
+                        <span v-else-if="getProductionHoldStageStatus(it) === 'Good'"
                           class="px-2 py-0.5 rounded-md text-[10.5px] font-black uppercase bg-emerald-100 text-emerald-900 border border-emerald-300 inline-flex items-center gap-1">
-                          <i class="fa-solid fa-check text-[9px]"></i> GOOD
+                          <i class="fa-solid fa-check text-[9px]"></i> {{ isExHoldCompleted(it) ? 'GOOD (EX-HOLD)' : 'GOOD' }}
                         </span>
-                        <span v-else-if="getAssemblyStageStatus(it) === 'Hold'"
+                        <span v-else-if="getProductionHoldStageStatus(it) === 'Hold'"
                           class="px-2 py-0.5 rounded-md text-[10.5px] font-black uppercase bg-amber-100 text-amber-900 border border-amber-300 inline-flex items-center gap-1">
                           <i class="fa-solid fa-hand text-[9px]"></i> HOLD
                         </span>
-                        <span v-else-if="getAssemblyStageStatus(it) === 'Scrap'"
+                        <span v-else-if="getProductionHoldStageStatus(it) === 'Scrap'"
                           class="px-2 py-0.5 rounded-md text-[10.5px] font-black uppercase bg-slate-200 text-slate-800 border border-slate-300 inline-flex items-center gap-1">
                           <i class="fa-solid fa-ban text-[9px]"></i> SCRAP
                         </span>
@@ -430,28 +430,28 @@
                     <td class="py-2.5 px-3 font-mono font-medium text-slate-700">{{ it.part1_sn || '-' }}</td>
                     <td class="py-2.5 px-3 font-mono font-medium text-slate-700">{{ it.part12_sn || '-' }}</td>
                     <td class="py-2.5 px-3.5 text-center">
-                      <span v-if="isItemPendingAdmin(it) && getAssemblyStageStatus(it) !== 'Good'"
+                      <span v-if="isItemPendingAdmin(it) && getProductionHoldStageStatus(it) !== 'Good'"
                         class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-amber-100 text-amber-900 border border-amber-300 inline-flex items-center gap-1">
                         <i class="fa-solid fa-clock-rotate-left text-[8.5px]"></i> {{ getItemPendingLabel(it) }}
                       </span>
                       <span
-                        v-else-if="getAssemblyStageStatus(it) === 'Declined'"
+                        v-else-if="getProductionHoldStageStatus(it) === 'Declined'"
                         class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-rose-100 text-rose-900 border border-rose-300 inline-flex items-center gap-1">
                         <i class="fa-solid fa-circle-xmark text-[8.5px]"></i> DECLINED
                       </span>
-                      <span v-else-if="getAssemblyStageStatus(it) === 'RU'"
+                      <span v-else-if="getProductionHoldStageStatus(it) === 'RU'"
                         class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-indigo-100 text-indigo-900 border border-indigo-300 inline-flex items-center gap-1">
                         <i class="fa-solid fa-arrows-rotate text-[8.5px]"></i> RU
                       </span>
-                      <span v-else-if="getAssemblyStageStatus(it) === 'Good'"
+                      <span v-else-if="getProductionHoldStageStatus(it) === 'Good'"
                         class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-emerald-100 text-emerald-900 border border-emerald-300 inline-flex items-center gap-1">
-                        <i class="fa-solid fa-circle-check text-[8.5px]"></i> GOOD
+                        <i class="fa-solid fa-circle-check text-[8.5px]"></i> {{ isExHoldCompleted(it) ? 'GOOD (EX-HOLD)' : 'GOOD' }}
                       </span>
-                      <span v-else-if="getAssemblyStageStatus(it) === 'Hold'"
+                      <span v-else-if="getProductionHoldStageStatus(it) === 'Hold'"
                         class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-amber-100 text-amber-900 border border-amber-300 inline-flex items-center gap-1">
                         <i class="fa-solid fa-hand text-[8.5px]"></i> HOLD
                       </span>
-                      <span v-else-if="getAssemblyStageStatus(it) === 'Scrap'"
+                      <span v-else-if="getProductionHoldStageStatus(it) === 'Scrap'"
                         class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-slate-200 text-slate-800 border border-slate-300 inline-flex items-center gap-1">
                         <i class="fa-solid fa-ban text-[8.5px]"></i> SCRAP
                       </span>
@@ -570,28 +570,28 @@
                       </div>
                     </div>
                     <div>
-                      <span v-if="isItemPendingAdmin(it) && getAssemblyStageStatus(it) !== 'Good'"
+                      <span v-if="isItemPendingAdmin(it) && getProductionHoldStageStatus(it) !== 'Good'"
                         class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-amber-100 text-amber-900 border border-amber-300 inline-flex items-center gap-1 w-full justify-center">
                         <i class="fa-solid fa-clock-rotate-left text-[8.5px]"></i> {{ getItemPendingLabel(it) }}
                       </span>
                       <span
-                        v-else-if="getAssemblyStageStatus(it) === 'Declined'"
+                        v-else-if="getProductionHoldStageStatus(it) === 'Declined'"
                         class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-rose-100 text-rose-900 border border-rose-300 inline-flex items-center gap-1 w-full justify-center">
                         <i class="fa-solid fa-circle-xmark text-[8.5px]"></i> DECLINED
                       </span>
-                      <span v-else-if="getAssemblyStageStatus(it) === 'RU'"
+                      <span v-else-if="getProductionHoldStageStatus(it) === 'RU'"
                         class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-indigo-100 text-indigo-900 border border-indigo-300 inline-flex items-center gap-1 w-full justify-center">
                         <i class="fa-solid fa-arrows-rotate text-[8.5px]"></i> RU
                       </span>
-                      <span v-else-if="getAssemblyStageStatus(it) === 'Good'"
+                      <span v-else-if="getProductionHoldStageStatus(it) === 'Good'"
                         class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-emerald-100 text-emerald-900 border border-emerald-300 inline-flex items-center gap-1 w-full justify-center">
-                        <i class="fa-solid fa-circle-check text-[8.5px]"></i> GOOD
+                        <i class="fa-solid fa-circle-check text-[8.5px]"></i> {{ isExHoldCompleted(it) ? 'GOOD (EX-HOLD)' : 'GOOD' }}
                       </span>
-                      <span v-else-if="getAssemblyStageStatus(it) === 'Hold'"
+                      <span v-else-if="getProductionHoldStageStatus(it) === 'Hold'"
                         class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-amber-100 text-amber-900 border border-amber-300 inline-flex items-center gap-1 w-full justify-center">
                         <i class="fa-solid fa-hand text-[8.5px]"></i> HOLD
                       </span>
-                      <span v-else-if="getAssemblyStageStatus(it) === 'Scrap'"
+                      <span v-else-if="getProductionHoldStageStatus(it) === 'Scrap'"
                         class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-slate-200 text-slate-800 border border-slate-300 inline-flex items-center gap-1 w-full justify-center">
                         <i class="fa-solid fa-ban text-[8.5px]"></i> SCRAP
                       </span>

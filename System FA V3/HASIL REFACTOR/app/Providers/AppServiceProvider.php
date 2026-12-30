@@ -21,33 +21,63 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Dynamic Database Selector (Live Production vs Testing Environment)
-        $activeDbPath = storage_path('app/active_database.json');
-        if (file_exists($activeDbPath)) {
-            $dbConfig = json_decode(@file_get_contents($activeDbPath), true);
-            $activeDb = $dbConfig['active_db'] ?? null;
-            if ($activeDb && in_array($activeDb, ['db_final_assembly', 'db_final_assembly_testing'])) {
-                config(['database.connections.mysql.database' => $activeDb]);
-            }
-        }
-
         // Realtime Slow Query & Lag Monitor (Threshold: 500ms)
-        // Automatically logs any query that causes server lag to the database
+        // Guarded against re-entrancy & deferred until after HTTP response (T-01)
         DB::listen(function ($query) {
-            if ($query->time > 500) { // Execution time in milliseconds
-                try {
-                    SlowQueryLog::create([
-                        'sql_query' => $query->sql,
-                        'bindings' => json_encode($query->bindings),
-                        'duration_ms' => $query->time,
-                        'endpoint' => request()->path(),
-                        'method' => request()->method(),
-                        'username' => auth()->user()?->username ?? 'unauthenticated',
-                        'ip_address' => request()->ip(),
-                    ]);
-                } catch (\Throwable $e) {
-                    // Suppress error if table does not exist yet during migration
+            static $isCapturing = false;
+            if ($isCapturing || $query->time <= 500) {
+                return;
+            }
+
+            $sqlLower = strtolower($query->sql);
+            if (
+                str_contains($sqlLower, 'slow_query_logs') ||
+                str_contains($sqlLower, 'system_error_logs') ||
+                str_contains($sqlLower, '`sessions`') ||
+                str_contains($sqlLower, 'from sessions')
+            ) {
+                return;
+            }
+
+            $isCapturing = true;
+            try {
+                if (count(app()->bound('deferred_slow_queries') ? app('deferred_slow_queries') : []) >= 5) {
+                    return;
                 }
+
+                $req = request();
+                $entry = [
+                    'sql_query' => $query->sql,
+                    'bindings' => json_encode($query->bindings),
+                    'duration_ms' => $query->time,
+                    'endpoint' => $req ? $req->path() : 'cli',
+                    'method' => $req ? $req->method() : 'CLI',
+                    'username' => auth()->check() ? (auth()->user()?->username ?? 'unauthenticated') : 'unauthenticated',
+                    'ip_address' => $req ? $req->ip() : '127.0.0.1',
+                ];
+
+                $alreadyRegistered = app()->bound('deferred_slow_queries_registered');
+                $bucket = app()->bound('deferred_slow_queries') ? app('deferred_slow_queries') : [];
+                $bucket[] = $entry;
+                app()->instance('deferred_slow_queries', $bucket);
+
+                if (!$alreadyRegistered) {
+                    app()->instance('deferred_slow_queries_registered', true);
+                    app()->terminating(function () {
+                        $items = app()->bound('deferred_slow_queries') ? app('deferred_slow_queries') : [];
+                        foreach ($items as $item) {
+                            try {
+                                SlowQueryLog::create($item);
+                            } catch (\Throwable $e) {
+                                // Ignore logging errors during shutdown/migration
+                            }
+                        }
+                    });
+                }
+            } catch (\Throwable $e) {
+                // Suppress listener errors
+            } finally {
+                $isCapturing = false;
             }
         });
     }

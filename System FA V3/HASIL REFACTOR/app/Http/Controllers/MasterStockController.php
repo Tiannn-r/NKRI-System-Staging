@@ -671,7 +671,7 @@ class MasterStockController extends Controller
                 ->orderBy('id', 'desc')
                 ->first();
 
-            if (!$assembly && \Illuminate\Support\Facades\Schema::hasTable('assembly_wo_history')) {
+            if (!$assembly) {
                 $assembly = DB::table('assembly_wo_history')
                     ->where(function ($w) use ($sn) {
                         $w->where('part15_sn', $sn)
@@ -694,7 +694,7 @@ class MasterStockController extends Controller
 
                 if ($repl) {
                     $origAssy = DB::table('assemblies')->where('id', $repl->assembly_id)->first();
-                    if (!$origAssy && \Illuminate\Support\Facades\Schema::hasTable('assembly_wo_history')) {
+                    if (!$origAssy) {
                         $origAssy = DB::table('assembly_wo_history')->where('id', $repl->assembly_id)->first();
                     }
                     if ($origAssy) {
