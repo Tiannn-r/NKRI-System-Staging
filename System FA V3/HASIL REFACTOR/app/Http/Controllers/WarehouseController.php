@@ -788,6 +788,20 @@ class WarehouseController extends Controller
         $sets = [];
         $isTrayReturned = ($tray->status === 'returned' || $tray->session_status === 'COMPLETED_SHIFT' || !empty($tray->return_verified));
 
+        // Preload status MasterStock untuk seluruh Part 15 di set agar tidak query di dalam loop
+        $allSet15Sns = $p15List->pluck('sn')->filter()->unique()->values()->all();
+        $stockStatusMap15 = [];
+        if (!empty($allSet15Sns)) {
+            $stockRows15 = \App\Models\MasterStock::whereIn('sn', $allSet15Sns)
+                ->orderBy('id', 'asc')
+                ->get(['sn', 'status']);
+            foreach ($stockRows15 as $sr) {
+                if (!isset($stockStatusMap15[$sr->sn])) {
+                    $stockStatusMap15[$sr->sn] = $sr->status;
+                }
+            }
+        }
+
         for ($i = 0; $i < $totalSets; $i++) {
             $setNum = $i + 1;
             $a = $assyMap[$setNum] ?? null;
@@ -832,7 +846,7 @@ class WarehouseController extends Controller
                 $p1Val = $p1List->get($i)?->sn;
                 $p12Val = $p12List->get($i)?->sn;
 
-                $st15 = $p15Val ? \App\Models\MasterStock::where('sn', $p15Val)->value('status') : null;
+                $st15 = $p15Val ? ($stockStatusMap15[$p15Val] ?? null) : null;
                 $isPartDeclined = ($st15 === 'Declined');
                 $isPartReturned = $isTrayReturned || ($st15 === 'Tersedia');
                 $defaultStatus = $isPartDeclined ? 'Declined' : ($isPartReturned ? 'Dikembalikan ke Gudang' : 'TERSUPPLY');
@@ -921,22 +935,6 @@ class WarehouseController extends Controller
 
 
         }
-
-
-
-        // Active in-progress set
-
-
-
-        $inProgress = \Illuminate\Support\Facades\DB::table('assembly_in_progress')
-
-
-
-            ->where('tray_id', $tray->id)
-
-
-
-            ->first();
 
 
 
@@ -1502,52 +1500,37 @@ class WarehouseController extends Controller
 
 
     public function getReturnedTrays()
-
-
-
     {
-
-
-
         $trays = Tray::where('status', 'returned')
-
-
-
             ->orWhereNotNull('return_verified_at')
-
-
-
             ->orderBy('id', 'desc')
-
-
-
             ->get();
 
+        $trayIds = $trays->pluck('id')->all();
+        if (empty($trayIds)) {
+            return $this->successResponse(collect());
+        }
 
+        // Preload assemblies, parts, dan ringkasan master_stocks secara batch (hilangkan N+1)
+        $assembliesByTray = Assembly::whereIn('tray_id', $trayIds)->get()->groupBy('tray_id');
+        $partsByTray = DB::table('parts')
+            ->whereIn('tray_id', $trayIds)
+            ->get(['id', 'tray_id', 'part_type'])
+            ->groupBy('tray_id');
+        $msStatsByTray = DB::table('master_stocks')
+            ->whereIn('allocated_tray_id', $trayIds)
+            ->selectRaw("allocated_tray_id, SUM(CASE WHEN part_type = '15' THEN 1 ELSE 0 END) as ms15_count, SUM(CASE WHEN status IN ('Supplied', 'HOLD_SUPPLIED') THEN 1 ELSE 0 END) as unresolved_count")
+            ->groupBy('allocated_tray_id')
+            ->get()
+            ->keyBy('allocated_tray_id');
 
-        $result = $trays->map(function ($tray) {
-
-
-
-            $assemblies = Assembly::where('tray_id', $tray->id)->get();
-
-
-
-            $parts = DB::table('parts')->where('tray_id', $tray->id)->get();
-
-
+        $result = $trays->map(function ($tray) use ($assembliesByTray, $partsByTray, $msStatsByTray) {
+            $assemblies = $assembliesByTray->get($tray->id, collect());
+            $parts = $partsByTray->get($tray->id, collect());
 
             $p15Count = $parts->where('part_type', '15')->count();
-
-
-
             $assyCount = $assemblies->count();
-
-
-
             $totalSets = max($p15Count, $assyCount, 0);
-
-
 
             $finishedCount = $assemblies->filter(function ($a) {
                 if ($a->is_declined || in_array(strtoupper(trim((string)$a->status)), ['DECLINE', 'DECLINED']) || $a->verified_status === 'DECLINED') {
@@ -1556,136 +1539,41 @@ class WarehouseController extends Controller
                 return !empty($a->finished_at) && !empty($a->status);
             })->count();
 
-
-
             $returnedSetsCount = max(0, $totalSets - $finishedCount);
-
-
+            $msStats = $msStatsByTray->get($tray->id);
 
             if ($totalSets === 0) {
-
-
-
-                $msCount = DB::table('master_stocks')->where('allocated_tray_id', $tray->id)->where('part_type', '15')->count();
-
-
-
+                $msCount = (int) ($msStats->ms15_count ?? 0);
                 if ($msCount > 0) {
-
-
-
                     $totalSets = $msCount;
-
-
-
                     $returnedSetsCount = $msCount;
-
-
-
                 }
-
-
-
             }
-
-
 
             // Auto-heal: jika seluruh sisa part dari tray ini sudah diproses (tidak ada yang masih Supplied)
-
-
-
             if (!$tray->return_verified) {
-
-
-
-                $unresolvedSuppliedCount = DB::table('master_stocks')
-
-
-
-                    ->where('allocated_tray_id', $tray->id)
-
-
-
-                    ->whereIn('status', ['Supplied', 'HOLD_SUPPLIED'])
-
-
-
-                    ->count();
-
-
-
+                $unresolvedSuppliedCount = (int) ($msStats->unresolved_count ?? 0);
                 if ($unresolvedSuppliedCount === 0) {
-
-
-
                     $tray->update([
-
-
-
                         'return_verified' => true,
-
-
-
                         'return_verified_by' => $tray->return_verified_by ?: 'Gudang',
-
-
-
                         'return_verified_at' => $tray->return_verified_at ?: now(),
-
-
-
                         'status' => 'returned',
-
-
-
                     ]);
-
-
-
                     $tray->refresh();
-
-
-
                 }
-
-
-
             }
 
-
-
             $trayArr = $tray->toArray();
-
-
-
             $trayArr['total_sets'] = $returnedSetsCount > 0 ? $returnedSetsCount : ($totalSets ?: 1);
-
-
-
             $trayArr['all_total_sets'] = $totalSets;
-
-
-
             $trayArr['finished_count'] = $finishedCount;
-
-
-
             $trayArr['uncompleted_count'] = $returnedSetsCount;
 
-
-
             return $trayArr;
-
-
-
         });
 
-
-
         return $this->successResponse($result);
-
-
-
     }
 
 
@@ -1817,6 +1705,33 @@ class WarehouseController extends Controller
 
         $sets = [];
 
+        // Batch-load semua status MasterStock yang direferensikan oleh loop set
+        $loopSns = [];
+        for ($i = 0; $i < $numSets; $i++) {
+            $setNum = $i + 1;
+            $assy = $assemblies->firstWhere('set_number', $setNum);
+            foreach ([
+                $assy?->part15_sn ?: ($p15List->get($i)?->sn ?? '-'),
+                $assy?->part1_sn ?: ($p1List->get($i)?->sn ?? '-'),
+                $assy?->part12_sn ?: ($p12List->get($i)?->sn ?? '-'),
+            ] as $candSn) {
+                if ($candSn && $candSn !== '-') {
+                    $loopSns[$candSn] = true;
+                }
+            }
+        }
+        $stockStatusMap = [];
+        if (!empty($loopSns)) {
+            $rows = MasterStock::whereIn('sn', array_keys($loopSns))
+                ->orderBy('id', 'asc')
+                ->get(['sn', 'status']);
+            foreach ($rows as $r) {
+                if (!isset($stockStatusMap[$r->sn])) {
+                    $stockStatusMap[$r->sn] = $r->status;
+                }
+            }
+        }
+
         for ($i = 0; $i < $numSets; $i++) {
             $setNum = $i + 1;
             $assy = $assemblies->firstWhere('set_number', $setNum);
@@ -1825,9 +1740,9 @@ class WarehouseController extends Controller
             $p1 = $assy?->part1_sn ?: ($p1List->get($i)?->sn ?? '-');
             $p12 = $assy?->part12_sn ?: ($p12List->get($i)?->sn ?? '-');
 
-            $st15 = MasterStock::where('sn', $p15)->value('status');
-            $st1 = MasterStock::where('sn', $p1)->value('status');
-            $st12 = MasterStock::where('sn', $p12)->value('status');
+            $st15 = $p15 !== '-' ? ($stockStatusMap[$p15] ?? null) : null;
+            $st1 = $p1 !== '-' ? ($stockStatusMap[$p1] ?? null) : null;
+            $st12 = $p12 !== '-' ? ($stockStatusMap[$p12] ?? null) : null;
 
             $isFinished = in_array($setNum, $finishedSetNums);
             $isDeclined = ($assy && ($assy->is_declined || in_array(strtoupper(trim((string)$assy->status)), ['DECLINE', 'DECLINED']) || $assy->verified_status === 'DECLINED')) || $st15 === 'Declined' || $st1 === 'Declined' || $st12 === 'Declined';
@@ -2079,6 +1994,13 @@ class WarehouseController extends Controller
             $returnedSns = array_values(array_diff($allSns, $allDeclinedSns));
 
             if (!empty($returnedSns)) {
+                $partTypesBySn = DB::table('master_stocks')
+                    ->whereIn('sn', $returnedSns)
+                    ->orderBy('id', 'asc')
+                    ->get(['sn', 'part_type'])
+                    ->unique('sn')
+                    ->pluck('part_type', 'sn');
+
                 MasterStock::whereIn('sn', $returnedSns)
                     ->where('status', '!=', 'Declined')
                     ->update([
@@ -2091,10 +2013,11 @@ class WarehouseController extends Controller
                         'last_reason' => "Pengembalian tray {$tray->tray_code} diverifikasi Gudang (Tersedia)",
                     ]);
 
+                $nowAudit = now();
+                $auditRows = [];
                 foreach ($returnedSns as $sn) {
-                    $p = DB::table('master_stocks')->where('sn', $sn)->first();
-                    PartAuditLog::create([
-                        'part_type' => $p?->part_type ?: '15',
+                    $auditRows[] = [
+                        'part_type' => $partTypesBySn[$sn] ?? '15',
                         'sn' => $sn,
                         'old_status' => 'Supplied/Return',
                         'new_status' => 'Tersedia',
@@ -2102,7 +2025,14 @@ class WarehouseController extends Controller
                         'actor_username' => $user,
                         'actor_role' => 'gudang',
                         'reason' => "Verifikasi pengembalian part untuk tray {$tray->tray_code}",
-                    ]);
+                        'created_at' => $nowAudit,
+                        'updated_at' => $nowAudit,
+                    ];
+                }
+                if (!empty($auditRows)) {
+                    foreach (array_chunk($auditRows, 500) as $chunk) {
+                        PartAuditLog::insert($chunk);
+                    }
                 }
             }
 

@@ -1050,6 +1050,8 @@
           }
           return snList;
         };
+        const previewDOSerialNumbers = computed(() => getDOSerialNumbers(previewDOData.value));
+        const activePrintDOSerialNumbers = computed(() => getDOSerialNumbers(activePrintDO.value));
 
         const getDOTotalQuantity = (doObj) => {
           if (!doObj) return 0;
@@ -5060,7 +5062,7 @@
       submitDeliveryOrder, getCratesForPrint, getBoxesForPrint, getUnitsForPrint,
       formatIndoDate,
       formatIndoDateTime,
-      formatNumericDate, formatDocDate, currentRealtimePrintDate, updateRealtimePrintDate, getDOSerialNumbers, getDOTotalQuantity, getDOCrateCount, getDOBoxCount,
+      formatNumericDate, formatDocDate, currentRealtimePrintDate, updateRealtimePrintDate, getDOSerialNumbers, previewDOSerialNumbers, activePrintDOSerialNumbers, getDOTotalQuantity, getDOCrateCount, getDOBoxCount,
       unitDropdown, onUnitInputFocus, onUnitInputBlur, onUnitInputChange, getFilteredUnitSuggestions, selectUnitSN, addUnitRowAutomatically, handleUnitInputKeyDown, removeUnitRowDirectly, autofillAllUnits,
       labelSlotDropdown, openLabelSlotDropdown, toggleLabelSlotDropdown, closeLabelSlotDropdown, isLabelSlotDropdownOpen, onLabelSlotInput, selectLabelSlotSN, clearLabelSlotSN, getFilteredSNsForLabelSlot, handleLabelSlotKeyDown,
       doSlotDropdown, openDOSlotDropdown, toggleDOSlotDropdown, closeDOSlotDropdown, isDOSlotDropdownOpen, selectDOSlotSN, clearDOSlotSN, getFilteredSNsForDOSlot, handleDOSlotKeyDown,

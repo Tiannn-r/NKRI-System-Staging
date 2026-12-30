@@ -32,7 +32,7 @@ class AnomalyDetectionService
             FROM assemblies a
             LEFT JOIN trays t ON a.tray_id = t.id
             WHERE a.finished_at IS NULL AND a.started_at IS NOT NULL
-              AND TIMESTAMPDIFF(HOUR, a.started_at, NOW()) >= 8
+              AND a.started_at <= DATE_SUB(NOW(), INTERVAL 8 HOUR)
         ");
 
         // 3. Stock Desync: Master stock status 'Supplied' tapi tray sudah tidak aktif atau selesai
@@ -108,7 +108,7 @@ class AnomalyDetectionService
                     status = 'Hold', 
                     reason = 'Otomatis di-Hold oleh Sistem Anomaly Scanner (Stuck >8 Jam)' 
                 WHERE finished_at IS NULL AND started_at IS NOT NULL 
-                  AND TIMESTAMPDIFF(HOUR, started_at, NOW()) >= 8
+                  AND started_at <= DATE_SUB(NOW(), INTERVAL 8 HOUR)
             ");
 
             // 3. Sinkronkan master stock yang desync (putus total seluruh relasi lama)

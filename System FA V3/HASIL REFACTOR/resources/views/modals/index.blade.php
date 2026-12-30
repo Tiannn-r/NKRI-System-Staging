@@ -1059,8 +1059,8 @@
           </div>
         </div>
 
-        <!-- Table Container with Scroll -->
-        <div class="overflow-y-auto overflow-x-auto flex-grow rounded-xl border border-slate-200 max-h-[55vh]">
+        <!-- Table Container with Scroll (Virtual Windowed untuk 1.500+ baris) -->
+        <div @scroll="onDrillTableScroll" class="overflow-y-auto overflow-x-auto flex-grow rounded-xl border border-slate-200 max-h-[55vh]">
           <table class="w-full text-left text-xs min-w-[780px]">
             <thead class="bg-slate-100 text-slate-700 uppercase font-bold border-b border-slate-200 sticky top-0 z-10">
               <tr>
@@ -1076,10 +1076,13 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 text-slate-800 font-mono text-[11px]">
-              <tr v-for="(item, idx) in filteredDrillList" :key="item.id" @click="openMasterPartTrackingModal(item)"
+              <tr v-if="drillPadTop > 0" aria-hidden="true">
+                <td colspan="9" :style="{ height: drillPadTop + 'px', padding: 0, border: 0 }"></td>
+              </tr>
+              <tr v-for="(item, idx) in drillVirtualList" :key="item.id" @click="openMasterPartTrackingModal(item)"
                 class="hover:bg-red-50/40 transition-colors group cursor-pointer"
                 title="Klik untuk melihat detail tracking & riwayat part ini">
-                <td class="p-2.5 text-center font-bold text-slate-400 font-sans">{{ idx + 1 }}</td>
+                <td class="p-2.5 text-center font-bold text-slate-400 font-sans">{{ drillWindowStart + idx + 1 }}</td>
                 <td class="p-2.5 font-sans font-bold text-red-700">
                   <div>P9 Part {{ item.part_type }}</div>
                   <span v-if="item.is_replaced_from_assy"
@@ -1137,6 +1140,9 @@
                     </span>
                   </div>
                 </td>
+              </tr>
+              <tr v-if="drillPadBottom > 0" aria-hidden="true">
+                <td colspan="9" :style="{ height: drillPadBottom + 'px', padding: 0, border: 0 }"></td>
               </tr>
               <tr v-if="filteredDrillList.length === 0">
                 <td colspan="9" class="p-8 text-center text-slate-400 font-sans">

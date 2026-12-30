@@ -346,9 +346,9 @@
                         <tbody>
                           <!-- KEMASAN SATUAN (package_type === 'unit'): Baris kebawah mengurut sebanyak produk -->
                           <template v-if="previewDOData.package_type === 'unit'">
-                            <tr v-for="(sn, snIdx) in getDOSerialNumbers(previewDOData)"
+                            <tr v-for="(sn, snIdx) in previewDOSerialNumbers"
                               :key="'preview_unit_sn_' + snIdx"
-                              :style="{ borderBottom: snIdx === getDOSerialNumbers(previewDOData).length - 1 ? 'none' : '1px solid #000000', height: '22px' }">
+                              :style="{ borderBottom: snIdx === previewDOSerialNumbers.length - 1 ? 'none' : '1px solid #000000', height: '22px' }">
                               <td style="border-right: 1px solid #000000; text-align: center; padding: 2px 4px;">{{
                                 snIdx + 1 }}</td>
                               <td

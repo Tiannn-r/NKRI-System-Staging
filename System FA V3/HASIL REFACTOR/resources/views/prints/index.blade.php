@@ -133,8 +133,8 @@
                 <tbody>
                   <!-- KEMASAN SATUAN (package_type === 'unit'): Baris kebawah mengurut sebanyak produk -->
                   <template v-if="activePrintDO.package_type === 'unit'">
-                    <tr v-for="(sn, snIdx) in getDOSerialNumbers(activePrintDO)" :key="'print_unit_sn_' + snIdx"
-                      :style="{ borderBottom: snIdx === getDOSerialNumbers(activePrintDO).length - 1 ? 'none' : '1px solid #000000', height: '22px' }">
+                    <tr v-for="(sn, snIdx) in activePrintDOSerialNumbers" :key="'print_unit_sn_' + snIdx"
+                      :style="{ borderBottom: snIdx === activePrintDOSerialNumbers.length - 1 ? 'none' : '1px solid #000000', height: '22px' }">
                       <td style="border-right: 1px solid #000000; text-align: center; padding: 2px 4px;">{{ snIdx + 1 }}
                       </td>
                       <td
@@ -710,7 +710,7 @@
 
       <!-- ================= 5. PRINT: LABEL SN SATUAN (THERMAL 80x20mm) ================= -->
       <div v-if="activePrintType === 'label_sn' && activePrintDO">
-        <div v-for="(sn, snIdx) in getDOSerialNumbers(activePrintDO)" :key="'print_sn_'+snIdx"
+        <div v-for="(sn, snIdx) in activePrintDOSerialNumbers" :key="'print_sn_'+snIdx"
           class="do-page-break do-label-80x20 bg-white text-slate-900 select-none overflow-hidden mx-auto"
           style="font-family: 'Roboto', Arial, sans-serif; width: 80mm; min-width: 80mm; max-width: 80mm; height: 20mm; min-height: 20mm; max-height: 20mm; padding: 1.5mm 2.5mm 1.5mm 3mm; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; justify-content: space-between;">
 

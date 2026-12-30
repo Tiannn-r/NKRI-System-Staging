@@ -18,21 +18,24 @@ class DeliveryOrderController extends Controller
      */
     public function dashboardStats()
     {
-        // a. Total keseluruhan set yang sudah dirakit (mencakup seluruh hasil riwayat fisik perakitan: Good, Hold, Scrap)
-        $totalAssembledSets = DB::table('assemblies')
-            ->where(function ($w) {
-                $w->whereNotNull('finished_at')
-                  ->orWhere(function ($sub) {
-                      $sub->whereNotNull('status')->where('status', '!=', '');
-                  });
-            })
-            ->count();
-        $totalAssembledParts = $totalAssembledSets * 3;
+        // a & d. Konsolidasi seluruh agregat tabel assemblies dalam 1 single-pass query
+        $agg = DB::table('assemblies')->selectRaw("
+            SUM(CASE WHEN finished_at IS NOT NULL OR (status IS NOT NULL AND status != '') THEN 1 ELSE 0 END) as total_assembled_sets,
+            SUM(CASE WHEN original_assembly_status = 'Good' OR (original_assembly_status IS NULL AND status = 'Good') THEN 1 ELSE 0 END) as good_count,
+            SUM(CASE WHEN original_assembly_status = 'Hold' OR (original_assembly_status IS NULL AND status = 'Hold') THEN 1 ELSE 0 END) as hold_count,
+            SUM(CASE WHEN original_assembly_status = 'Scrap' OR (original_assembly_status IS NULL AND status = 'Scrap') THEN 1 ELSE 0 END) as scrap_count
+        ")->first();
 
-        // b. Set yang sudah siap kirim (Good Receipts / lolos hingga gudang ACC)
+        $totalAssembledSets = (int) ($agg->total_assembled_sets ?? 0);
+        $totalAssembledParts = $totalAssembledSets * 3;
+        $goodCount = (int) ($agg->good_count ?? 0);
+        $holdCount = (int) ($agg->hold_count ?? 0);
+        $scrapCount = (int) ($agg->scrap_count ?? 0);
+
+        // b. Set yang sudah siap kirim (Good Receipts / lolos hingga gudang ACC) — SARGable pakai index warehouse_receipt_status
         $shippedSNs = DB::table('packing_list_items')->pluck('serial_number')->toArray();
         $readyToShipQuery = DB::table('assemblies as a')
-            ->whereIn(DB::raw("UPPER(COALESCE(a.warehouse_receipt_status, ''))"), ['ACCEPTED', 'ACC'])
+            ->whereIn('a.warehouse_receipt_status', ['ACCEPTED', 'ACC'])
             ->where(function ($w) {
                 $w->whereNull('a.is_declined')->orWhere('a.is_declined', 0);
             });
@@ -45,34 +48,6 @@ class DeliveryOrderController extends Controller
         // c. Sudah dikirim (sudah masuk packing list / surat jalan)
         $shippedSets = count($shippedSNs);
         $shippedParts = $shippedSets * 3;
-
-        // d. Chart barang Good, Hold, Scrap berdasarkan status murni di history perakitan
-        $goodCount = DB::table('assemblies')
-            ->where(function ($w) {
-                $w->where('original_assembly_status', 'Good')
-                  ->orWhere(function ($sub) {
-                      $sub->whereNull('original_assembly_status')
-                          ->where('status', 'Good');
-                  });
-            })->count();
-
-        $holdCount = DB::table('assemblies')
-            ->where(function ($w) {
-                $w->where('original_assembly_status', 'Hold')
-                  ->orWhere(function ($sub) {
-                      $sub->whereNull('original_assembly_status')
-                          ->where('status', 'Hold');
-                  });
-            })->count();
-
-        $scrapCount = DB::table('assemblies')
-            ->where(function ($w) {
-                $w->where('original_assembly_status', 'Scrap')
-                  ->orWhere(function ($sub) {
-                      $sub->whereNull('original_assembly_status')
-                          ->where('status', 'Scrap');
-                  });
-            })->count();
 
         // Summary dokumen
         $totalDO = DB::table('delivery_orders')->count();
@@ -387,13 +362,13 @@ class DeliveryOrderController extends Controller
                   ->orWhereIn('a.verified_status', ['APPROVED_QC', 'APPROVED_PROCEED_TF2', 'APPROVED_PROCEED_QC', 'ACC', 'APPROVED']);
             })
             ->where(function ($w) {
-                $w->whereIn(DB::raw("UPPER(COALESCE(a.qc_status, ''))"), ['GOOD', 'GOOD_QC', 'PASS', 'ACC'])
+                $w->whereIn('a.qc_status', ['GOOD', 'GOOD_QC', 'PASS', 'ACC'])
                   ->orWhereIn('a.verified_status', ['APPROVED_QC', 'ACC', 'APPROVED']);
             })
             ->where(function ($w) {
                 $w->whereNull('a.is_declined')->orWhere('a.is_declined', 0);
             })
-            ->whereIn(DB::raw("UPPER(COALESCE(a.warehouse_receipt_status, ''))"), ['ACCEPTED', 'ACC'])
+            ->whereIn('a.warehouse_receipt_status', ['ACCEPTED', 'ACC'])
             ->whereNotIn('m15.status', ['Scrap', 'Part Diganti', 'Declined', 'Decline'])
             ->whereNotIn('a.part15_sn', $usedSns)
             ->select([
@@ -600,8 +575,9 @@ class DeliveryOrderController extends Controller
                 }
             }
 
-            // VALIDASI KEPATUHAN ALUR & ANTI-DUPLIKASI SURAT JALAN
+            // VALIDASI KEPATUHAN ALUR & ANTI-DUPLIKASI SURAT JALAN (Batch Preload - anti-N+1)
             $seenInPayload = [];
+            $orderedEntries = [];
             foreach ($crates as $c) {
                 foreach ($c['boxes'] ?? [] as $b) {
                     foreach ($b['items'] ?? [] as $it) {
@@ -615,106 +591,148 @@ class DeliveryOrderController extends Controller
                                 ], 400);
                             }
                             $seenInPayload[$sn] = true;
+                            $orderedEntries[] = ['sn' => $sn, 'crate' => $c, 'box' => $b];
+                        }
+                    }
+                }
+            }
 
-                            // 2. Anti-duplikasi dengan Surat Jalan yang sudah terbit sebelumnya
-                            $alreadyInDo = PackingListItem::where('serial_number', $sn)->first();
-                            if ($alreadyInDo) {
-                                return response()->json([
-                                    'ok' => false,
-                                    'error' => "Nomor seri {$sn} sudah pernah terdaftar pada Surat Jalan ID #{$alreadyInDo->delivery_order_id}!"
-                                ], 400);
-                            }
+            if (!empty($orderedEntries)) {
+                $allPayloadSns = array_keys($seenInPayload);
 
-                            // Anti-duplikasi dengan Standalone Packing Label yang tersimpan (kecuali jika dikonsumsi ke DO ini)
-                            $existingLabels = DB::table('standalone_packing_labels')->get(['id', 'pl_number', 'label_batch_id', 'crates_json', 'is_consumed', 'delivery_order_id', 'pl_mode', 'is_backdate']);
-                            foreach ($existingLabels as $lblRow) {
-                                $plNum = $lblRow->pl_number;
-                                $cratesJsonArr = json_decode($lblRow->crates_json, true) ?: [];
-                                foreach ($cratesJsonArr as $cjCrate) {
-                                    foreach ($cjCrate['boxes'] ?? [] as $cjBox) {
-                                        foreach ($cjBox['items'] ?? [] as $cjItem) {
-                                            $exSn = strtoupper(trim(is_array($cjItem) ? ($cjItem['serial_number'] ?? '') : (string)$cjItem));
-                                            if ($exSn === strtoupper($sn)) {
-                                                // Jika part ini dikonsumsi secara sah dari Peti/Dus packing label tersebut, perbolehkan
-                                                $consumedPL = $c['consumed_from_pl'] ?? ($b['consumed_from_pl'] ?? ($request->input('consumed_from_pl') ?? null));
-                                                $consumedStandaloneId = $request->input('consumed_standalone_id');
-                                                $consumedCrateId = $c['consumed_source_crate_id'] ?? ($c['crate_id'] ?? null);
-                                                $consumedBoxId = $b['consumed_source_box_id'] ?? ($b['box_id'] ?? null);
-                                                $isLegitConsume = ($consumedPL && ($consumedPL === $plNum || $consumedPL === $lblRow->label_batch_id)) ||
-                                                                 ($consumedStandaloneId && $lblRow->id == $consumedStandaloneId) ||
-                                                                 ($consumedCrateId && isset($cjCrate['crate_id']) && $consumedCrateId === $cjCrate['crate_id']) ||
-                                                                 ($consumedBoxId && isset($cjBox['box_id']) && $consumedBoxId === $cjBox['box_id']) ||
-                                                                 ($consumedBoxId && isset($cjCrate['box_id']) && $consumedBoxId === $cjCrate['box_id']) ||
-                                                                 ($consumedBoxId && $consumedBoxId === $lblRow->label_batch_id) ||
-                                                                 ($consumedBoxId && $consumedBoxId === $plNum);
-                                                if (!$isLegitConsume) {
-                                                    return response()->json([
-                                                        'ok' => false,
-                                                        'error' => "Nomor seri {$sn} sudah pernah terdaftar pada Dokumen Packing List {$plNum}!"
-                                                    ], 400);
-                                                }
+                // 2a. Batch check anti-duplikasi dengan Surat Jalan yang sudah terbit sebelumnya
+                $existingDoItems = PackingListItem::whereIn('serial_number', $allPayloadSns)
+                    ->orderBy('id', 'asc')
+                    ->get(['serial_number', 'delivery_order_id']);
+                $existingDoBySn = [];
+                foreach ($existingDoItems as $di) {
+                    $key = strtoupper(trim((string) $di->serial_number));
+                    if (!isset($existingDoBySn[$key])) {
+                        $existingDoBySn[$key] = $di;
+                    }
+                }
 
-                                                // Validasi Aturan 1: PL hanya bisa di-consume 1 kali
-                                                if ($lblRow->is_consumed || $lblRow->delivery_order_id) {
-                                                    return response()->json([
-                                                        'ok' => false,
-                                                        'error' => "Dokumen Packing List {$plNum} sudah pernah digunakan (di-consume) pada Surat Jalan lain dan tidak dapat digunakan lagi!"
-                                                    ], 422);
-                                                }
-
-                                                // Validasi Aturan 2: Jenis mode harus sama persis (backdate -> backdate, realtime -> realtime)
-                                                $lblMode = $lblRow->pl_mode ?: ($lblRow->is_backdate ? 'backdate' : 'realtime');
-                                                if ($lblMode !== $sjMode) {
-                                                    return response()->json([
-                                                        'ok' => false,
-                                                        'error' => "Ketidakcocokan Jenis Dokumen: Packing List {$plNum} dibuat dengan mode '{$lblMode}', sedangkan Surat Jalan dibuat dengan mode '{$sjMode}'. Syarat consume adalah jenis mode harus sama."
-                                                    ], 422);
-                                                }
-
-                                                $consumedPlIdsToMark[] = $lblRow->id;
-                                            }
-                                        }
-                                    }
+                // 2b. Batch preload Standalone Packing Labels sekali saja (hindari nested query + JSON decode N*M kali)
+                $existingLabels = DB::table('standalone_packing_labels')->get([
+                    'id', 'pl_number', 'label_batch_id', 'crates_json', 'is_consumed', 'delivery_order_id', 'pl_mode', 'is_backdate'
+                ]);
+                $labelSnMap = [];
+                foreach ($existingLabels as $lblRow) {
+                    $cratesJsonArr = json_decode($lblRow->crates_json, true) ?: [];
+                    foreach ($cratesJsonArr as $cjCrate) {
+                        foreach ($cjCrate['boxes'] ?? [] as $cjBox) {
+                            foreach ($cjBox['items'] ?? [] as $cjItem) {
+                                $exSn = strtoupper(trim(is_array($cjItem) ? ($cjItem['serial_number'] ?? '') : (string)$cjItem));
+                                if ($exSn !== '') {
+                                    $labelSnMap[$exSn][] = [
+                                        'lblRow' => $lblRow,
+                                        'cjCrate' => $cjCrate,
+                                        'cjBox' => $cjBox,
+                                    ];
                                 }
                             }
-
-                            // 3. Validasi kepatuhan alur: Wajib telah melewati seluruh alur sampai Penerimaan Fisik Gudang (ACC)
-                            // Baik yang langsung Good maupun yang setelah Hold / Dirakit Ulang telah diverifikasi Admin hingga ACC Gudang
-                            $validUnit = DB::table('assemblies as a')
-                                ->join('master_stocks as m15', function ($j) {
-                                    $j->on('a.part15_sn', '=', 'm15.sn')->where('m15.part_type', '15');
-                                })
-                                ->where('a.part15_sn', $sn)
-                                ->where(function ($w) {
-                                    $w->where('a.status', 'Good')
-                                      ->orWhere('a.status', 'Dirakit Ulang')
-                                      ->orWhere('a.status', 'Selesai')
-                                      ->orWhereIn('a.verified_status', ['APPROVED', 'APPROVED_QC', 'APPROVED_REREG', 'APPROVED_REASSEMBLY', 'COMPLETED_PU', 'APPROVED_PROCEED_TF1', 'APPROVED_PROCEED_TF2', 'ACC']);
-                                })
-                                ->where(function ($w) {
-                                    $w->where('a.assy_test_status', 'Good')
-                                      ->orWhere('a.assy_test_status', 'Pass')
-                                      ->orWhere('a.assy_test_status', 'Lolos')
-                                      ->orWhereIn('a.verified_status', ['APPROVED_QC', 'APPROVED_PROCEED_TF2', 'APPROVED_PROCEED_QC', 'ACC', 'APPROVED']);
-                                })
-                                ->where(function ($w) {
-                                    $w->whereIn(DB::raw("UPPER(COALESCE(a.qc_status, ''))"), ['GOOD', 'GOOD_QC', 'PASS', 'ACC'])
-                                      ->orWhereIn('a.verified_status', ['APPROVED_QC', 'ACC', 'APPROVED']);
-                                })
-                                ->where(function ($w) {
-                                    $w->whereNull('a.is_declined')->orWhere('a.is_declined', 0);
-                                })
-                                ->whereIn(DB::raw("UPPER(COALESCE(a.warehouse_receipt_status, ''))"), ['ACCEPTED', 'ACC'])
-                                ->whereNotIn('m15.status', ['Scrap', 'Part Diganti', 'Declined', 'Decline'])
-                                ->exists();
-
-                            if (!$validUnit) {
-                                return response()->json([
-                                    'ok' => false,
-                                    'error' => "Nomor seri {$sn} tidak valid untuk Surat Jalan! Unit harus telah menyelesaikan seluruh alur (Rakit Good -> TF 1 Good -> QC Good -> Penerimaan Fisik Gudang ACCEPT) dan tidak sedang berstatus Hold/Scrap/Tersedia."
-                                ], 400);
-                            }
                         }
+                    }
+                }
+
+                // 3a. Batch preload validasi kepatuhan alur seluruh SN dalam payload
+                $validSnMap = DB::table('assemblies as a')
+                    ->join('master_stocks as m15', function ($j) {
+                        $j->on('a.part15_sn', '=', 'm15.sn')->where('m15.part_type', '15');
+                    })
+                    ->whereIn('a.part15_sn', $allPayloadSns)
+                    ->where(function ($w) {
+                        $w->where('a.status', 'Good')
+                          ->orWhere('a.status', 'Dirakit Ulang')
+                          ->orWhere('a.status', 'Selesai')
+                          ->orWhereIn('a.verified_status', ['APPROVED', 'APPROVED_QC', 'APPROVED_REREG', 'APPROVED_REASSEMBLY', 'COMPLETED_PU', 'APPROVED_PROCEED_TF1', 'APPROVED_PROCEED_TF2', 'ACC']);
+                    })
+                    ->where(function ($w) {
+                        $w->where('a.assy_test_status', 'Good')
+                          ->orWhere('a.assy_test_status', 'Pass')
+                          ->orWhere('a.assy_test_status', 'Lolos')
+                          ->orWhereIn('a.verified_status', ['APPROVED_QC', 'APPROVED_PROCEED_TF2', 'APPROVED_PROCEED_QC', 'ACC', 'APPROVED']);
+                    })
+                    ->where(function ($w) {
+                        $w->whereIn('a.qc_status', ['GOOD', 'GOOD_QC', 'PASS', 'ACC'])
+                          ->orWhereIn('a.verified_status', ['APPROVED_QC', 'ACC', 'APPROVED']);
+                    })
+                    ->where(function ($w) {
+                        $w->whereNull('a.is_declined')->orWhere('a.is_declined', 0);
+                    })
+                    ->whereIn('a.warehouse_receipt_status', ['ACCEPTED', 'ACC'])
+                    ->whereNotIn('m15.status', ['Scrap', 'Part Diganti', 'Declined', 'Decline'])
+                    ->distinct()
+                    ->pluck('a.part15_sn')
+                    ->map(fn($s) => strtoupper(trim((string) $s)))
+                    ->flip()
+                    ->all();
+
+                $consumedStandaloneId = $request->input('consumed_standalone_id');
+                $reqConsumedFromPl = $request->input('consumed_from_pl');
+
+                foreach ($orderedEntries as $entry) {
+                    $sn = $entry['sn'];
+                    $snUpper = strtoupper($sn);
+                    $c = $entry['crate'];
+                    $b = $entry['box'];
+
+                    if (isset($existingDoBySn[$snUpper])) {
+                        $alreadyInDo = $existingDoBySn[$snUpper];
+                        return response()->json([
+                            'ok' => false,
+                            'error' => "Nomor seri {$sn} sudah pernah terdaftar pada Surat Jalan ID #{$alreadyInDo->delivery_order_id}!"
+                        ], 400);
+                    }
+
+                    foreach ($labelSnMap[$snUpper] ?? [] as $match) {
+                        $lblRow = $match['lblRow'];
+                        $cjCrate = $match['cjCrate'];
+                        $cjBox = $match['cjBox'];
+                        $plNum = $lblRow->pl_number;
+
+                        $consumedPL = $c['consumed_from_pl'] ?? ($b['consumed_from_pl'] ?? ($reqConsumedFromPl ?? null));
+                        $consumedCrateId = $c['consumed_source_crate_id'] ?? ($c['crate_id'] ?? null);
+                        $consumedBoxId = $b['consumed_source_box_id'] ?? ($b['box_id'] ?? null);
+                        $isLegitConsume = ($consumedPL && ($consumedPL === $plNum || $consumedPL === $lblRow->label_batch_id)) ||
+                                         ($consumedStandaloneId && $lblRow->id == $consumedStandaloneId) ||
+                                         ($consumedCrateId && isset($cjCrate['crate_id']) && $consumedCrateId === $cjCrate['crate_id']) ||
+                                         ($consumedBoxId && isset($cjBox['box_id']) && $consumedBoxId === $cjBox['box_id']) ||
+                                         ($consumedBoxId && isset($cjCrate['box_id']) && $consumedBoxId === $cjCrate['box_id']) ||
+                                         ($consumedBoxId && $consumedBoxId === $lblRow->label_batch_id) ||
+                                         ($consumedBoxId && $consumedBoxId === $plNum);
+                        if (!$isLegitConsume) {
+                            return response()->json([
+                                'ok' => false,
+                                'error' => "Nomor seri {$sn} sudah pernah terdaftar pada Dokumen Packing List {$plNum}!"
+                            ], 400);
+                        }
+
+                        // Validasi Aturan 1: PL hanya bisa di-consume 1 kali
+                        if ($lblRow->is_consumed || $lblRow->delivery_order_id) {
+                            return response()->json([
+                                'ok' => false,
+                                'error' => "Dokumen Packing List {$plNum} sudah pernah digunakan (di-consume) pada Surat Jalan lain dan tidak dapat digunakan lagi!"
+                            ], 422);
+                        }
+
+                        // Validasi Aturan 2: Jenis mode harus sama persis (backdate -> backdate, realtime -> realtime)
+                        $lblMode = $lblRow->pl_mode ?: ($lblRow->is_backdate ? 'backdate' : 'realtime');
+                        if ($lblMode !== $sjMode) {
+                            return response()->json([
+                                'ok' => false,
+                                'error' => "Ketidakcocokan Jenis Dokumen: Packing List {$plNum} dibuat dengan mode '{$lblMode}', sedangkan Surat Jalan dibuat dengan mode '{$sjMode}'. Syarat consume adalah jenis mode harus sama."
+                            ], 422);
+                        }
+
+                        $consumedPlIdsToMark[] = $lblRow->id;
+                    }
+
+                    if (!isset($validSnMap[$snUpper])) {
+                        return response()->json([
+                            'ok' => false,
+                            'error' => "Nomor seri {$sn} tidak valid untuk Surat Jalan! Unit harus telah menyelesaikan seluruh alur (Rakit Good -> TF 1 Good -> QC Good -> Penerimaan Fisik Gudang ACCEPT) dan tidak sedang berstatus Hold/Scrap/Tersedia."
+                        ], 400);
                     }
                 }
             }
@@ -749,6 +767,9 @@ class DeliveryOrderController extends Controller
                 'updated_at' => now(),
             ]);
 
+            $nowInsert = now();
+            $itemRowsToInsert = [];
+
             foreach ($crates as $cIndex => $c) {
                 $pl = PackingList::create([
                     'delivery_order_id' => $do->id,
@@ -769,14 +790,22 @@ class DeliveryOrderController extends Controller
                     foreach ($b['items'] ?? [] as $slotIndex => $it) {
                         $sn = trim($it['serial_number'] ?? '');
                         if (!empty($sn)) {
-                            PackingListItem::create([
+                            $itemRowsToInsert[] = [
                                 'delivery_order_id' => $do->id,
                                 'box_id' => $box->id,
                                 'slot_number' => $it['slot_number'] ?? ($slotIndex + 1),
                                 'serial_number' => $sn,
-                            ]);
+                                'created_at' => $nowInsert,
+                                'updated_at' => $nowInsert,
+                            ];
                         }
                     }
+                }
+            }
+
+            if (!empty($itemRowsToInsert)) {
+                foreach (array_chunk($itemRowsToInsert, 500) as $chunk) {
+                    PackingListItem::insert($chunk);
                 }
             }
 
@@ -1068,7 +1097,12 @@ class DeliveryOrderController extends Controller
             ->get()
             ->keyBy('box_id');
 
-        $data = $rows->map(function ($r) use ($consumedCrates, $consumedBoxes) {
+        $doIdsForLabels = $rows->pluck('delivery_order_id')->filter()->unique()->values()->all();
+        $doNumbersById = !empty($doIdsForLabels)
+            ? DB::table('delivery_orders')->whereIn('id', $doIdsForLabels)->pluck('do_number', 'id')->all()
+            : [];
+
+        $data = $rows->map(function ($r) use ($consumedCrates, $consumedBoxes, $doNumbersById) {
             $rArray = (array) $r;
             $crates = json_decode($r->crates_json ?? '[]', true) ?: [];
             $rArray['crates'] = $crates;
@@ -1078,7 +1112,7 @@ class DeliveryOrderController extends Controller
             $consumedByDo = null;
 
             if (!empty($r->delivery_order_id)) {
-                $doNum = DB::table('delivery_orders')->where('id', $r->delivery_order_id)->value('do_number');
+                $doNum = $doNumbersById[$r->delivery_order_id] ?? null;
                 if ($doNum) {
                     $isConsumed = true;
                     $consumedByDo = $doNum;
@@ -1200,34 +1234,35 @@ class DeliveryOrderController extends Controller
             }
         }
 
-        // Validasi Keunikan ID Peti / ID Dus di Surat Jalan (DO)
-        if ($pkgType === 'crate') {
-            foreach ($payloadPackagingIds as $pId) {
-                if (DB::table('packing_lists')->where('crate_id', $pId)->exists()) {
+        // Validasi Keunikan ID Peti / ID Dus di Surat Jalan (DO) (1 batch query)
+        if (!empty($payloadPackagingIds)) {
+            if ($pkgType === 'crate') {
+                $dupCrateId = DB::table('packing_lists')->whereIn('crate_id', $payloadPackagingIds)->value('crate_id');
+                if ($dupCrateId) {
                     return response()->json([
                         'ok' => false,
-                        'error' => "ID Peti {$pId} sudah pernah terdaftar pada Surat Jalan lain!"
+                        'error' => "ID Peti {$dupCrateId} sudah pernah terdaftar pada Surat Jalan lain!"
                     ], 422);
                 }
-            }
-        } else {
-            foreach ($payloadPackagingIds as $pId) {
-                if (DB::table('packing_list_boxes')->where('box_id', $pId)->exists()) {
+            } else {
+                $dupBoxId = DB::table('packing_list_boxes')->whereIn('box_id', $payloadPackagingIds)->value('box_id');
+                if ($dupBoxId) {
                     return response()->json([
                         'ok' => false,
-                        'error' => "ID Dus {$pId} sudah pernah terdaftar pada Surat Jalan lain!"
+                        'error' => "ID Dus {$dupBoxId} sudah pernah terdaftar pada Surat Jalan lain!"
                     ], 422);
                 }
             }
         }
 
-        // Cek juga pada label kemasan yang sudah tersimpan
-        $existingLabels = DB::table('standalone_packing_labels')->get(['id', 'crates_json']);
+        // Cek juga pada label kemasan yang sudah tersimpan (1x fetch dipakai untuk cek kemasan & SN)
+        $existingLabels = DB::table('standalone_packing_labels')->get(['id', 'pl_number', 'crates_json']);
+        $payloadPackagingLookup = array_flip($payloadPackagingIds);
         foreach ($existingLabels as $ex) {
             $exCrates = json_decode($ex->crates_json ?? '[]', true) ?: [];
             foreach ($exCrates as $ec) {
                 $ecId = ($pkgType === 'crate') ? ($ec['crate_id'] ?? null) : ($ec['box_id'] ?? ($ec['boxes'][0]['box_id'] ?? null));
-                if ($ecId && in_array(trim($ecId), $payloadPackagingIds)) {
+                if ($ecId && isset($payloadPackagingLookup[trim($ecId)])) {
                     return response()->json([
                         'ok' => false,
                         'error' => "ID Kemasan {$ecId} sudah pernah dibuat pada riwayat label lain! Silakan sesuaikan nomor batch atau pengiriman."
@@ -1286,15 +1321,16 @@ class DeliveryOrderController extends Controller
             ], 400);
         }
 
-        // 3. Validasi Anti-Duplikasi dengan Standalone Packing Labels lain
-        $existingStandalone = DB::table('standalone_packing_labels')->pluck('crates_json', 'pl_number');
-        foreach ($existingStandalone as $plNum => $cj) {
-            $cratesJsonArr = json_decode($cj, true) ?: [];
+        // 3. Validasi Anti-Duplikasi dengan Standalone Packing Labels lain (pakai ulang $existingLabels)
+        $allSnsLookup = array_flip($allSns);
+        foreach ($existingLabels as $ex) {
+            $plNum = $ex->pl_number;
+            $cratesJsonArr = json_decode($ex->crates_json ?? '[]', true) ?: [];
             foreach ($cratesJsonArr as $cjCrate) {
                 foreach ($cjCrate['boxes'] ?? [] as $cjBox) {
                     foreach ($cjBox['items'] ?? [] as $cjItem) {
                         $exSn = strtoupper(trim(is_array($cjItem) ? ($cjItem['serial_number'] ?? '') : (string)$cjItem));
-                        if (in_array($exSn, $allSns)) {
+                        if (isset($allSnsLookup[$exSn])) {
                             return response()->json([
                                 'ok' => false,
                                 'error' => "Nomor seri {$exSn} sudah pernah digunakan pada Dokumen Packing List {$plNum}!"
@@ -1305,34 +1341,37 @@ class DeliveryOrderController extends Controller
             }
         }
 
-        // 4. Validasi Kepatuhan Alur: Wajib telah melewati seluruh alur sampai Penerimaan Fisik Gudang (ACC)
-        // Baik yang langsung Good maupun yang setelah Hold / Dirakit Ulang telah diverifikasi Admin hingga ACC Gudang
-        foreach ($allSns as $sn) {
-            $valid = DB::table('assemblies as a')
-                ->where('a.part15_sn', $sn)
-                ->where(function ($w) {
-                    $w->where('a.status', 'Good')
-                      ->orWhere('a.status', 'Dirakit Ulang')
-                      ->orWhere('a.status', 'Selesai')
-                      ->orWhereIn('a.verified_status', ['APPROVED', 'APPROVED_QC', 'APPROVED_REREG', 'APPROVED_REASSEMBLY', 'COMPLETED_PU', 'APPROVED_PROCEED_TF1', 'APPROVED_PROCEED_TF2', 'ACC']);
-                })
-                ->where(function ($w) {
-                    $w->where('a.assy_test_status', 'Good')
-                      ->orWhere('a.assy_test_status', 'Pass')
-                      ->orWhere('a.assy_test_status', 'Lolos')
-                      ->orWhereIn('a.verified_status', ['APPROVED_QC', 'APPROVED_PROCEED_TF2', 'APPROVED_PROCEED_QC', 'ACC', 'APPROVED']);
-                })
-                ->where(function ($w) {
-                    $w->whereIn(DB::raw("UPPER(COALESCE(a.qc_status, ''))"), ['GOOD', 'GOOD_QC', 'PASS', 'ACC'])
-                      ->orWhereIn('a.verified_status', ['APPROVED_QC', 'ACC', 'APPROVED']);
-                })
-                ->where(function ($w) {
-                    $w->whereNull('a.is_declined')->orWhere('a.is_declined', 0);
-                })
-                ->whereIn(DB::raw("UPPER(COALESCE(a.warehouse_receipt_status, ''))"), ['ACCEPTED', 'ACC'])
-                ->exists();
+        // 4. Validasi Kepatuhan Alur (1 batch query): Wajib telah melewati seluruh alur sampai Penerimaan Fisik Gudang (ACC)
+        $validSnsSet = DB::table('assemblies as a')
+            ->whereIn('a.part15_sn', $allSns)
+            ->where(function ($w) {
+                $w->where('a.status', 'Good')
+                  ->orWhere('a.status', 'Dirakit Ulang')
+                  ->orWhere('a.status', 'Selesai')
+                  ->orWhereIn('a.verified_status', ['APPROVED', 'APPROVED_QC', 'APPROVED_REREG', 'APPROVED_REASSEMBLY', 'COMPLETED_PU', 'APPROVED_PROCEED_TF1', 'APPROVED_PROCEED_TF2', 'ACC']);
+            })
+            ->where(function ($w) {
+                $w->where('a.assy_test_status', 'Good')
+                  ->orWhere('a.assy_test_status', 'Pass')
+                  ->orWhere('a.assy_test_status', 'Lolos')
+                  ->orWhereIn('a.verified_status', ['APPROVED_QC', 'APPROVED_PROCEED_TF2', 'APPROVED_PROCEED_QC', 'ACC', 'APPROVED']);
+            })
+            ->where(function ($w) {
+                $w->whereIn('a.qc_status', ['GOOD', 'GOOD_QC', 'PASS', 'ACC'])
+                  ->orWhereIn('a.verified_status', ['APPROVED_QC', 'ACC', 'APPROVED']);
+            })
+            ->where(function ($w) {
+                $w->whereNull('a.is_declined')->orWhere('a.is_declined', 0);
+            })
+            ->whereIn('a.warehouse_receipt_status', ['ACCEPTED', 'ACC'])
+            ->distinct()
+            ->pluck('a.part15_sn')
+            ->map(fn($s) => strtoupper(trim((string) $s)))
+            ->flip()
+            ->all();
 
-            if (!$valid) {
+        foreach ($allSns as $sn) {
+            if (!isset($validSnsSet[$sn])) {
                 return response()->json([
                     'ok' => false,
                     'error' => "Nomor seri {$sn} tidak sah! Unit harus telah menyelesaikan seluruh proses sampai dengan Penerimaan Fisik Gudang (ACC) dan tidak tertahan."

@@ -29,435 +29,260 @@ class MasterStockController extends Controller
 
      */
 
-    public function stocksList(Request $request)
-
+    /**
+     * Pasang LEFT JOIN terpisah per tipe part ke tabel assemblies agar index (tray_id, partXX_sn) terpakai
+     */
+    private function joinTypedAssemblies($query)
     {
+        return $query
+            ->leftJoin('assemblies as a15', function ($join) {
+                $join->on('m.allocated_tray_id', '=', 'a15.tray_id')
+                     ->on('m.sn', '=', 'a15.part15_sn')
+                     ->where('m.part_type', '=', '15');
+            })
+            ->leftJoin('assemblies as a1', function ($join) {
+                $join->on('m.allocated_tray_id', '=', 'a1.tray_id')
+                     ->on('m.sn', '=', 'a1.part1_sn')
+                     ->where('m.part_type', '=', '1');
+            })
+            ->leftJoin('assemblies as a12', function ($join) {
+                $join->on('m.allocated_tray_id', '=', 'a12.tray_id')
+                     ->on('m.sn', '=', 'a12.part12_sn')
+                     ->where('m.part_type', '=', '12');
+            });
+    }
 
+    public function stocksList(Request $request)
+    {
         $type = $request->input('type');
-
         $status = $request->input('status');
-
         $replaced = $request->input('replaced');
-
         $q = trim($request->input('q', ''));
-
         $page = max(1, (int)$request->input('page', 1));
-
-        
 
         // Mode uncapped secara default untuk memastikan seluruh data terpanggil tanpa batasan
         $limitParam = $request->input('limit');
         $uncapped = (!$limitParam || $limitParam === 'all' || $limitParam === '0' || $limitParam === '-1');
         $limit = $uncapped ? 50000 : max(1, (int)$limitParam);
-
         $offset = ($page - 1) * $limit;
 
+        $aStatus = 'COALESCE(a15.status, a1.status, a12.status)';
+        $aDeclined = 'COALESCE(a15.is_declined, a1.is_declined, a12.is_declined)';
+        $aVerified = 'COALESCE(a15.verified_status, a1.verified_status, a12.verified_status)';
+        $aWhReceipt = 'COALESCE(a15.warehouse_receipt_status, a1.warehouse_receipt_status, a12.warehouse_receipt_status)';
 
-
-        $query = DB::table('master_stocks as m')
-
-            ->leftJoin('trays as t', function ($join) {
-
-                $join->on('m.allocated_tray_id', '=', 't.id');
-
-            })
-
-            ->leftJoin('users as u_wh', function ($join) {
-
-                $join->on('t.pic_warehouse', '=', 'u_wh.username')
-
-                    ->orOn('t.pic_warehouse', '=', 'u_wh.full_name');
-
-            })
-
-            ->leftJoin('users as u_op', function ($join) {
-
-                $join->on('t.assigned_operator', '=', 'u_op.username')
-
-                    ->orOn('t.assigned_operator', '=', 'u_op.full_name');
-
-            })
-
-            ->leftJoin('assemblies as a', function ($join) {
-
-                $join->on('m.allocated_tray_id', '=', 'a.tray_id')
-
-                    ->where(function ($w) {
-
-                        $w->whereColumn('m.sn', 'a.part15_sn')
-
-                          ->orWhereColumn('m.sn', 'a.part1_sn')
-
-                          ->orWhereColumn('m.sn', 'a.part12_sn');
-
-                    });
-
-            })
-
-            ->leftJoin('users as u_assy', function ($join) {
-
-                $join->on('a.pic_assembly', '=', 'u_assy.username')
-
-                    ->orOn('a.pic_assembly', '=', 'u_assy.full_name');
-
-            });
-
-
-
-        if ($type) {
-
-            $query->where('m.part_type', $type);
-
+        // Preload map users sekali saja (hilangkan 3x LEFT JOIN users dengan OR)
+        $allUsers = DB::table('users')->get(['username', 'full_name']);
+        $userNameMap = [];
+        foreach ($allUsers as $u) {
+            if ($u->username) $userNameMap[strtolower(trim($u->username))] = $u->full_name;
+            if ($u->full_name) $userNameMap[strtolower(trim($u->full_name))] = $u->full_name;
         }
 
+        $query = $this->joinTypedAssemblies(
+            DB::table('master_stocks as m')
+                ->leftJoin('trays as t', 'm.allocated_tray_id', '=', 't.id')
+        );
 
+        if ($type) {
+            $query->where('m.part_type', $type);
+        }
 
         if ($replaced !== null && $replaced !== '') {
-
             $isReplaced = in_array(strtolower($replaced), ['1', 'true', 'yes', 'replaced']);
-
             if ($isReplaced) {
                 $query->where(DB::raw('COALESCE(m.is_replaced_from_assy, 0)'), 1)
                       ->whereNotIn('m.status', ['Declined', 'Decline'])
-                      ->where(function ($w) {
-                          $w->whereNull('a.is_declined')->orWhere('a.is_declined', 0);
-                      })
-                      ->where(function ($w) {
-                          $w->whereNull('a.verified_status')->orWhere('a.verified_status', '!=', 'DECLINED');
-                      });
+                      ->whereRaw("COALESCE({$aDeclined}, 0) = 0")
+                      ->whereRaw("({$aVerified} IS NULL OR {$aVerified} != 'DECLINED')");
             } else {
                 $query->where(DB::raw('COALESCE(m.is_replaced_from_assy, 0)'), 0);
             }
-
         }
 
-
-
         if ($status) {
-
             $statusLower = strtolower(trim($status));
-
             if (in_array($statusLower, ['part diganti', 'replaced'])) {
-
                 $query->where(DB::raw('COALESCE(m.is_replaced_from_assy, 0)'), 1)
                       ->whereNotIn('m.status', ['Declined', 'Decline'])
-                      ->where(function ($w) {
-                          $w->whereNull('a.is_declined')->orWhere('a.is_declined', 0);
-                      })
-                      ->where(function ($w) {
-                          $w->whereNull('a.verified_status')->orWhere('a.verified_status', '!=', 'DECLINED');
-                      });
-
+                      ->whereRaw("COALESCE({$aDeclined}, 0) = 0")
+                      ->whereRaw("({$aVerified} IS NULL OR {$aVerified} != 'DECLINED')");
             } elseif (in_array($statusLower, ['decline', 'declined'])) {
-
-                $query->where(function ($w) {
-
-                    $w->where('a.is_declined', 1)
-
-                      ->orWhere('a.verified_status', 'DECLINED')
-
-                      ->orWhere('a.warehouse_receipt_status', 'DECLINED')
-
-                      ->orWhereIn('m.status', ['Declined', 'Decline']);
-
-                });
-
+                $query->whereRaw("({$aDeclined} = 1 OR {$aVerified} = 'DECLINED' OR {$aWhReceipt} = 'DECLINED' OR m.status IN ('Declined', 'Decline'))");
             } elseif ($statusLower === 'tersedia') {
-
                 $query->where(function ($w) {
                     $w->where('m.status', 'Tersedia')
                       ->orWhere('t.status', 'returned')
                       ->orWhere('t.return_verified', 1);
                 })
-                ->where(function ($w) {
-                    $w->whereNull('a.is_declined')->orWhere('a.is_declined', 0);
-                })
-                ->where(function ($w) {
-                    $w->whereNull('a.verified_status')->orWhere('a.verified_status', '!=', 'DECLINED');
-                })
-                ->where(function ($w) {
-                    $w->whereNull('a.warehouse_receipt_status')->orWhere('a.warehouse_receipt_status', '!=', 'DECLINED');
-                })
+                ->whereRaw("COALESCE({$aDeclined}, 0) = 0")
+                ->whereRaw("({$aVerified} IS NULL OR {$aVerified} != 'DECLINED')")
+                ->whereRaw("({$aWhReceipt} IS NULL OR {$aWhReceipt} != 'DECLINED')")
                 ->whereNotIn('m.status', ['Declined', 'Decline', 'Pending Verif Admin', 'Scrap']);
-
             } elseif ($statusLower === 'supplied') {
-
-                $query->where(function ($w) {
-                    $w->where(function ($inner) {
-                        $inner->whereNull('a.is_declined')->orWhere('a.is_declined', 0);
-                    })
-                    ->where(function ($inner) {
-                        $inner->whereNull('a.verified_status')->orWhere('a.verified_status', '!=', 'DECLINED');
-                    })
-                    ->where(function ($inner) {
-                        $inner->whereNull('a.warehouse_receipt_status')->orWhere('a.warehouse_receipt_status', '!=', 'DECLINED');
-                    })
-                    ->where(function ($inner) {
-                        $inner->whereNull('t.status')->orWhere('t.status', '!=', 'returned');
-                    })
-                    ->where(function ($inner) {
-                        $inner->whereNull('t.return_verified')->orWhere('t.return_verified', '!=', 1);
-                    })
-                    ->whereNotIn('m.status', ['Declined', 'Decline'])
-                    ->where(function ($inner) {
-                        $inner->where(DB::raw('COALESCE(a.status, m.status)'), 'Supplied')
-                              ->orWhere('m.status', 'Supplied')
-                              ->orWhere('m.status', 'Pending Verif Admin');
-                    });
-                });
-
+                $query->whereRaw("COALESCE({$aDeclined}, 0) = 0")
+                      ->whereRaw("({$aVerified} IS NULL OR {$aVerified} != 'DECLINED')")
+                      ->whereRaw("({$aWhReceipt} IS NULL OR {$aWhReceipt} != 'DECLINED')")
+                      ->where(function ($inner) {
+                          $inner->whereNull('t.status')->orWhere('t.status', '!=', 'returned');
+                      })
+                      ->where(function ($inner) {
+                          $inner->whereNull('t.return_verified')->orWhere('t.return_verified', '!=', 1);
+                      })
+                      ->whereNotIn('m.status', ['Declined', 'Decline'])
+                      ->whereRaw("(COALESCE({$aStatus}, m.status) = 'Supplied' OR m.status IN ('Supplied', 'Pending Verif Admin'))");
             } elseif ($statusLower === 'good') {
-
-                $query->where(function ($w) {
-                    $w->where(function ($inner) {
-                        $inner->whereNull('a.is_declined')->orWhere('a.is_declined', 0);
-                    })
-                    ->where(function ($inner) {
-                        $inner->whereNull('a.verified_status')->orWhere('a.verified_status', '!=', 'DECLINED');
-                    })
-                    ->where(function ($inner) {
-                        $inner->whereNull('a.warehouse_receipt_status')->orWhere('a.warehouse_receipt_status', '!=', 'DECLINED');
-                    })
-                    ->where(function ($inner) {
-                        $inner->whereNull('t.status')->orWhere('t.status', '!=', 'returned');
-                    })
-                    ->where(function ($inner) {
-                        $inner->whereNull('t.return_verified')->orWhere('t.return_verified', '!=', 1);
-                    })
-                    ->whereNotIn('m.status', ['Declined', 'Decline', 'Pending Verif Admin', 'Tersedia'])
-                    ->whereIn(DB::raw('COALESCE(a.status, m.status)'), ['Good', 'Done']);
-                });
-
+                $query->whereRaw("COALESCE({$aDeclined}, 0) = 0")
+                      ->whereRaw("({$aVerified} IS NULL OR {$aVerified} != 'DECLINED')")
+                      ->whereRaw("({$aWhReceipt} IS NULL OR {$aWhReceipt} != 'DECLINED')")
+                      ->where(function ($inner) {
+                          $inner->whereNull('t.status')->orWhere('t.status', '!=', 'returned');
+                      })
+                      ->where(function ($inner) {
+                          $inner->whereNull('t.return_verified')->orWhere('t.return_verified', '!=', 1);
+                      })
+                      ->whereNotIn('m.status', ['Declined', 'Decline', 'Pending Verif Admin', 'Tersedia'])
+                      ->whereRaw("COALESCE({$aStatus}, m.status) IN ('Good', 'Done')");
             } else {
-
-                $query->where(function ($w) use ($status) {
-
-                    $w->where(function ($inner) {
-
-                        $inner->whereNull('a.is_declined')->orWhere('a.is_declined', 0);
-
-                    })
-                    ->where(function ($inner) {
-
-                        $inner->whereNull('a.verified_status')->orWhere('a.verified_status', '!=', 'DECLINED');
-
-                    })
-                    ->where(function ($inner) {
-
-                        $inner->whereNull('a.warehouse_receipt_status')->orWhere('a.warehouse_receipt_status', '!=', 'DECLINED');
-
-                    })
-                    ->whereNotIn('m.status', ['Declined', 'Decline', 'Pending Verif Admin'])
-                    ->where(DB::raw('COALESCE(a.status, m.status, "Tersedia")'), $status);
-
-                });
-
+                $query->whereRaw("COALESCE({$aDeclined}, 0) = 0")
+                      ->whereRaw("({$aVerified} IS NULL OR {$aVerified} != 'DECLINED')")
+                      ->whereRaw("({$aWhReceipt} IS NULL OR {$aWhReceipt} != 'DECLINED')")
+                      ->whereNotIn('m.status', ['Declined', 'Decline', 'Pending Verif Admin'])
+                      ->whereRaw("COALESCE({$aStatus}, m.status, 'Tersedia') = ?", [$status]);
             }
-
         }
-
-
 
         if ($q) {
-
             $qClean = str_replace('.', '', $q);
+            $matchedUserKeys = [];
+            $qLower = strtolower($q);
+            foreach ($allUsers as $u) {
+                if ($u->full_name && str_contains(strtolower($u->full_name), $qLower)) {
+                    if ($u->username) $matchedUserKeys[] = $u->username;
+                    $matchedUserKeys[] = $u->full_name;
+                }
+            }
+            $matchedUserKeys = array_values(array_unique($matchedUserKeys));
 
-            $query->where(function ($w) use ($q, $qClean) {
-
+            $query->where(function ($w) use ($q, $qClean, $matchedUserKeys) {
                 $w->where('m.sn', 'like', "%{$q}%")
-
                   ->orWhere(DB::raw("REPLACE(m.sn, '.', '')"), 'like', "%{$qClean}%")
-
                   ->orWhere('t.tray_code', 'like', "%{$q}%")
-
-                  ->orWhere('t.source_document_mo', 'like', "%{$q}%")
-
-                  ->orWhere('u_op.full_name', 'like', "%{$q}%")
-
-                  ->orWhere('u_wh.full_name', 'like', "%{$q}%");
-
+                  ->orWhere('t.source_document_mo', 'like', "%{$q}%");
+                if (!empty($matchedUserKeys)) {
+                    $w->orWhereIn('t.assigned_operator', $matchedUserKeys)
+                      ->orWhereIn('t.pic_warehouse', $matchedUserKeys);
+                }
             });
-
         }
 
+        $total = ($uncapped && $page === 1) ? null : $query->count('m.id');
 
-
-        $total = $query->count('m.id');
-
-
+        $effectiveCase = "CASE 
+            WHEN ({$aDeclined} = 1 OR {$aVerified} = 'DECLINED' OR {$aWhReceipt} = 'DECLINED' OR m.status IN ('Declined', 'Decline')) THEN 'Declined'
+            WHEN m.status = 'Pending Verif Admin' THEN 'Pending Verif Admin'
+            WHEN m.status = 'Scrap' THEN 'Scrap'
+            WHEN m.status = 'Tersedia' THEN 'Tersedia'
+            WHEN (t.status = 'returned' OR t.return_verified = 1) THEN 'Tersedia'
+            WHEN COALESCE(m.is_replaced_from_assy, 0) = 1 THEN 'Hold'
+            WHEN COALESCE({$aStatus}, m.status) IN ('Good', 'Done') THEN 'Good'
+            ELSE COALESCE({$aStatus}, m.status, 'Tersedia')
+        END";
 
         $rows = $query->select([
-
             'm.id',
-
             'm.part_type',
-
             'm.sn',
-
             'm.cs',
-
             'm.status as stock_status',
-
             'm.allocated_tray_id',
-
             'm.allocated_at',
-
             'm.used_at',
-
             'm.last_reason',
-
             DB::raw('COALESCE(m.is_replaced_from_assy, 0) as is_replaced_from_assy'),
-
             DB::raw('CASE WHEN (t.status = "returned" OR t.return_verified = 1) THEN NULL ELSE t.tray_code END as tray_code'),
-
-            DB::raw('CASE WHEN (t.status = "returned" OR t.return_verified = 1) THEN NULL ELSE COALESCE(u_wh.full_name, t.pic_warehouse) END as pic_warehouse'),
-
-            DB::raw('CASE WHEN (t.status = "returned" OR t.return_verified = 1) THEN NULL ELSE COALESCE(u_op.full_name, t.assigned_operator) END as assigned_operator'),
-
+            DB::raw('CASE WHEN (t.status = "returned" OR t.return_verified = 1) THEN NULL ELSE t.pic_warehouse END as pic_warehouse'),
+            DB::raw('CASE WHEN (t.status = "returned" OR t.return_verified = 1) THEN NULL ELSE t.assigned_operator END as assigned_operator'),
             DB::raw('CASE WHEN (t.status = "returned" OR t.return_verified = 1) THEN NULL ELSE t.source_document_mo END as source_document_mo'),
-
-            'a.set_number',
-
-            DB::raw('COALESCE(u_assy.full_name, a.pic_assembly) as pic_assembly'),
-
-            'a.started_at',
-
-            'a.finished_at',
-
-            'a.status as assembly_status',
-
-            'a.reason as assembly_reason',
-
-            'a.is_declined',
-
-            'a.verified_status',
-
-            'a.declined_reason',
-
-            DB::raw('CASE 
-                WHEN (a.is_declined = 1 OR a.verified_status = "DECLINED" OR a.warehouse_receipt_status = "DECLINED" OR m.status IN ("Declined", "Decline")) THEN "Declined"
-                WHEN m.status = "Pending Verif Admin" THEN "Pending Verif Admin"
-                WHEN m.status = "Scrap" THEN "Scrap"
-                WHEN m.status = "Tersedia" THEN "Tersedia"
-                WHEN (t.status = "returned" OR t.return_verified = 1) THEN "Tersedia"
-                WHEN COALESCE(m.is_replaced_from_assy, 0) = 1 THEN "Hold"
-                WHEN COALESCE(a.status, m.status) IN ("Good", "Done") THEN "Good"
-                ELSE COALESCE(a.status, m.status, "Tersedia")
-            END as display_status'),
-
-            DB::raw('CASE 
-                WHEN (a.is_declined = 1 OR a.verified_status = "DECLINED" OR a.warehouse_receipt_status = "DECLINED" OR m.status IN ("Declined", "Decline")) THEN "Declined"
-                WHEN m.status = "Pending Verif Admin" THEN "Pending Verif Admin"
-                WHEN m.status = "Scrap" THEN "Scrap"
-                WHEN m.status = "Tersedia" THEN "Tersedia"
-                WHEN (t.status = "returned" OR t.return_verified = 1) THEN "Tersedia"
-                WHEN COALESCE(m.is_replaced_from_assy, 0) = 1 THEN "Hold"
-                WHEN COALESCE(a.status, m.status) IN ("Good", "Done") THEN "Good"
-                ELSE COALESCE(a.status, m.status, "Tersedia")
-            END as effective_status')
-
+            DB::raw('COALESCE(a15.set_number, a1.set_number, a12.set_number) as set_number'),
+            DB::raw('COALESCE(a15.pic_assembly, a1.pic_assembly, a12.pic_assembly) as pic_assembly'),
+            DB::raw('COALESCE(a15.started_at, a1.started_at, a12.started_at) as started_at'),
+            DB::raw('COALESCE(a15.finished_at, a1.finished_at, a12.finished_at) as finished_at'),
+            DB::raw("{$aStatus} as assembly_status"),
+            DB::raw('COALESCE(a15.reason, a1.reason, a12.reason) as assembly_reason'),
+            DB::raw("{$aDeclined} as is_declined"),
+            DB::raw("{$aVerified} as verified_status"),
+            DB::raw('COALESCE(a15.declined_reason, a1.declined_reason, a12.declined_reason) as declined_reason'),
+            DB::raw("{$effectiveCase} as effective_status"),
         ])
-
         ->orderBy('m.sn', 'asc')
-
+        ->orderBy('m.id', 'asc')
         ->offset($offset)
-
         ->limit($limit)
-
         ->get();
 
+        // Map nama user & duplikasikan display_status dari effective_status tanpa evaluasi CASE 2x di MySQL
+        foreach ($rows as $row) {
+            if ($row->pic_warehouse !== null) {
+                $row->pic_warehouse = $userNameMap[strtolower(trim((string) $row->pic_warehouse))] ?? $row->pic_warehouse;
+            }
+            if ($row->assigned_operator !== null) {
+                $row->assigned_operator = $userNameMap[strtolower(trim((string) $row->assigned_operator))] ?? $row->assigned_operator;
+            }
+            if ($row->pic_assembly !== null) {
+                $row->pic_assembly = $userNameMap[strtolower(trim((string) $row->pic_assembly))] ?? $row->pic_assembly;
+            }
+            $row->display_status = $row->effective_status;
+        }
 
+        if ($total === null) {
+            $total = $rows->count();
+        }
 
         return response()->json([
-
             'ok' => true,
-
             'total' => $total,
-
             'page' => $page,
-
             'limit' => $limit,
-
             'total_pages' => max(1, (int)ceil($total / $limit)),
-
             'data' => $rows,
-
         ]);
-
     }
 
-
-
     /**
-
      * Ringkasan Stok Master per Part Type (1, 12, 15)
-
      */
-
     public function stocksSummary()
-
     {
+        $aStatus = 'COALESCE(a15.status, a1.status, a12.status)';
+        $aDeclined = 'COALESCE(a15.is_declined, a1.is_declined, a12.is_declined)';
+        $aVerified = 'COALESCE(a15.verified_status, a1.verified_status, a12.verified_status)';
+        $aWhReceipt = 'COALESCE(a15.warehouse_receipt_status, a1.warehouse_receipt_status, a12.warehouse_receipt_status)';
+        $declCond = "({$aDeclined} = 1 OR {$aVerified} = 'DECLINED' OR {$aWhReceipt} = 'DECLINED' OR m.status IN ('Declined', 'Decline'))";
+        $activeTrayCond = "(t.status IS NULL OR (t.status != 'returned' AND COALESCE(t.return_verified, 0) != 1))";
 
-        $rows = DB::table('master_stocks as m')
-
-            ->leftJoin('trays as t', 'm.allocated_tray_id', '=', 't.id')
-
-            ->leftJoin('assemblies as a', function ($join) {
-
-                $join->on('m.allocated_tray_id', '=', 'a.tray_id')
-
-                    ->where(function ($w) {
-
-                        $w->whereColumn('m.sn', 'a.part15_sn')
-
-                          ->orWhereColumn('m.sn', 'a.part1_sn')
-
-                          ->orWhereColumn('m.sn', 'a.part12_sn');
-
-                    });
-
-            })
-
+        $rows = $this->joinTypedAssemblies(
+            DB::table('master_stocks as m')
+                ->leftJoin('trays as t', 'm.allocated_tray_id', '=', 't.id')
+        )
             ->select([
-
                 'm.part_type',
-
                 DB::raw('COUNT(*) as total'),
-
-                DB::raw('COUNT(CASE WHEN (m.status = "Tersedia" OR t.status = "returned" OR t.return_verified = 1) AND (a.is_declined = 0 OR a.is_declined IS NULL) AND (a.warehouse_receipt_status IS NULL OR a.warehouse_receipt_status != "DECLINED") AND m.status NOT IN ("Declined", "Decline", "Pending Verif Admin", "Scrap") THEN 1 END) as available'),
-
-                DB::raw('COUNT(CASE 
-                    WHEN (a.is_declined = 1 OR a.verified_status = "DECLINED" OR a.warehouse_receipt_status = "DECLINED" OR m.status IN ("Declined", "Decline")) THEN NULL
-                    WHEN m.status = "Pending Verif Admin" THEN 1
-                    WHEN m.status != "Tersedia" AND (t.status IS NULL OR (t.status != "returned" AND COALESCE(t.return_verified, 0) != 1)) AND COALESCE(a.status, m.status) = "Supplied" THEN 1 
-                END) as allocated'),
-
-                DB::raw('COUNT(CASE WHEN m.status != "Tersedia" AND (t.status IS NULL OR (t.status != "returned" AND COALESCE(t.return_verified, 0) != 1)) AND (a.is_declined = 1 OR a.verified_status = "DECLINED" OR a.warehouse_receipt_status = "DECLINED" OR m.status IN ("Declined", "Decline")) THEN NULL WHEN m.status != "Tersedia" AND (t.status IS NULL OR (t.status != "returned" AND COALESCE(t.return_verified, 0) != 1)) AND COALESCE(a.status, m.status) = "Done" THEN 1 END) as used'),
-
-                DB::raw('COUNT(CASE WHEN m.status != "Tersedia" AND (t.status IS NULL OR (t.status != "returned" AND COALESCE(t.return_verified, 0) != 1)) AND (a.is_declined = 1 OR a.verified_status = "DECLINED" OR a.warehouse_receipt_status = "DECLINED" OR m.status IN ("Declined", "Decline")) THEN NULL WHEN m.status != "Tersedia" AND (t.status IS NULL OR (t.status != "returned" AND COALESCE(t.return_verified, 0) != 1)) AND COALESCE(a.status, m.status) IN ("Good", "Done") THEN 1 END) as good_count'),
-
-                DB::raw('COUNT(CASE WHEN m.status != "Tersedia" AND (t.status IS NULL OR (t.status != "returned" AND COALESCE(t.return_verified, 0) != 1)) AND (a.is_declined = 1 OR a.verified_status = "DECLINED" OR a.warehouse_receipt_status = "DECLINED" OR m.status IN ("Declined", "Decline")) THEN NULL WHEN m.status != "Tersedia" AND (t.status IS NULL OR (t.status != "returned" AND COALESCE(t.return_verified, 0) != 1)) AND COALESCE(a.status, m.status) = "Hold" THEN 1 END) as hold_count'),
-
-                DB::raw('COUNT(CASE WHEN m.status != "Tersedia" AND (a.is_declined = 1 OR a.verified_status = "DECLINED" OR a.warehouse_receipt_status = "DECLINED" OR m.status IN ("Declined", "Decline")) THEN NULL WHEN m.status != "Tersedia" AND COALESCE(a.status, m.status) = "Scrap" THEN 1 END) as scrap_count'),
-
-                DB::raw('COUNT(CASE WHEN m.status != "Tersedia" AND (t.status IS NULL OR (t.status != "returned" AND COALESCE(t.return_verified, 0) != 1)) AND (a.is_declined = 1 OR a.verified_status = "DECLINED" OR a.warehouse_receipt_status = "DECLINED" OR m.status IN ("Declined", "Decline")) THEN NULL WHEN m.status != "Tersedia" AND (t.status IS NULL OR (t.status != "returned" AND COALESCE(t.return_verified, 0) != 1)) AND COALESCE(a.status, m.status) = "Rework" THEN 1 END) as rework_count'),
-
-                DB::raw('COUNT(CASE WHEN (a.is_declined = 1 OR a.verified_status = "DECLINED" OR a.warehouse_receipt_status = "DECLINED" OR m.status IN ("Declined", "Decline")) THEN 1 END) as decline_count'),
-
-                DB::raw('COUNT(CASE WHEN COALESCE(m.is_replaced_from_assy, 0) = 1 AND m.status NOT IN ("Declined", "Decline") AND COALESCE(a.is_declined, 0) = 0 AND COALESCE(a.verified_status, "") != "DECLINED" AND COALESCE(a.warehouse_receipt_status, "") != "DECLINED" THEN 1 END) as replaced_count'),
-
+                DB::raw("COUNT(CASE WHEN (m.status = 'Tersedia' OR t.status = 'returned' OR t.return_verified = 1) AND ({$aDeclined} = 0 OR {$aDeclined} IS NULL) AND ({$aWhReceipt} IS NULL OR {$aWhReceipt} != 'DECLINED') AND m.status NOT IN ('Declined', 'Decline', 'Pending Verif Admin', 'Scrap') THEN 1 END) as available"),
+                DB::raw("COUNT(CASE WHEN {$declCond} THEN NULL WHEN m.status = 'Pending Verif Admin' THEN 1 WHEN m.status != 'Tersedia' AND {$activeTrayCond} AND {$aStatus} = 'Supplied' THEN 1 END) as allocated"),
+                DB::raw("COUNT(CASE WHEN m.status != 'Tersedia' AND {$activeTrayCond} AND {$declCond} THEN NULL WHEN m.status != 'Tersedia' AND {$activeTrayCond} AND COALESCE({$aStatus}, m.status) = 'Done' THEN 1 END) as used"),
+                DB::raw("COUNT(CASE WHEN m.status != 'Tersedia' AND {$activeTrayCond} AND {$declCond} THEN NULL WHEN m.status != 'Tersedia' AND {$activeTrayCond} AND COALESCE({$aStatus}, m.status) IN ('Good', 'Done') THEN 1 END) as good_count"),
+                DB::raw("COUNT(CASE WHEN m.status != 'Tersedia' AND {$activeTrayCond} AND {$declCond} THEN NULL WHEN m.status != 'Tersedia' AND {$activeTrayCond} AND COALESCE({$aStatus}, m.status) = 'Hold' THEN 1 END) as hold_count"),
+                DB::raw("COUNT(CASE WHEN m.status != 'Tersedia' AND {$declCond} THEN NULL WHEN m.status != 'Tersedia' AND COALESCE({$aStatus}, m.status) = 'Scrap' THEN 1 END) as scrap_count"),
+                DB::raw("COUNT(CASE WHEN m.status != 'Tersedia' AND {$activeTrayCond} AND {$declCond} THEN NULL WHEN m.status != 'Tersedia' AND {$activeTrayCond} AND COALESCE({$aStatus}, m.status) = 'Rework' THEN 1 END) as rework_count"),
+                DB::raw("COUNT(CASE WHEN {$declCond} THEN 1 END) as decline_count"),
+                DB::raw("COUNT(CASE WHEN COALESCE(m.is_replaced_from_assy, 0) = 1 AND m.status NOT IN ('Declined', 'Decline') AND COALESCE({$aDeclined}, 0) = 0 AND COALESCE({$aVerified}, '') != 'DECLINED' AND COALESCE({$aWhReceipt}, '') != 'DECLINED' THEN 1 END) as replaced_count"),
             ])
-
             ->groupBy('m.part_type')
-
             ->orderBy('m.part_type')
-
             ->get();
 
-
-
         return $this->successResponse($rows);
-
     }
 
 
@@ -1717,33 +1542,41 @@ class MasterStockController extends Controller
             ], 422);
         }
 
-        // 2. Jika 100% bersih (0 duplikat), masukkan seluruh data secara atomik
+        // 2. Jika 100% bersih (0 duplikat), masukkan seluruh data secara atomik dalam batch
         $added = [];
+        $now = now();
+        $stockRows = [];
+        $auditRows = [];
+        foreach ($targetSns as $itemSn) {
+            $stockRows[] = [
+                'sn' => $itemSn,
+                'cs' => $csVal,
+                'part_type' => $partType,
+                'status' => 'Tersedia',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+            $auditRows[] = [
+                'part_type' => $partType,
+                'sn' => $itemSn,
+                'old_status' => '-',
+                'new_status' => 'Tersedia',
+                'action_type' => 'ADD_PART_NUMBER',
+                'actor_username' => $actorUsername,
+                'actor_role' => $actorRole,
+                'reason' => $reason,
+                'created_at' => $now,
+            ];
+            $added[] = $itemSn;
+        }
+
         DB::beginTransaction();
         try {
-            foreach ($targetSns as $itemSn) {
-                DB::table('master_stocks')->insert([
-                    'sn' => $itemSn,
-                    'cs' => $csVal,
-                    'part_type' => $partType,
-                    'status' => 'Tersedia',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-                DB::table('part_audit_logs')->insert([
-                    'part_type' => $partType,
-                    'sn' => $itemSn,
-                    'old_status' => '-',
-                    'new_status' => 'Tersedia',
-                    'action_type' => 'ADD_PART_NUMBER',
-                    'actor_username' => $actorUsername,
-                    'actor_role' => $actorRole,
-                    'reason' => $reason,
-                    'created_at' => now(),
-                ]);
-
-                $added[] = $itemSn;
+            foreach (array_chunk($stockRows, 500) as $chunk) {
+                DB::table('master_stocks')->insert($chunk);
+            }
+            foreach (array_chunk($auditRows, 500) as $chunk) {
+                DB::table('part_audit_logs')->insert($chunk);
             }
 
             DB::commit();

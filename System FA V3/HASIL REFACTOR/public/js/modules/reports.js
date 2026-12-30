@@ -13,7 +13,7 @@
   'use strict';
 
   window.createReportsModule = function (ctx) {
-    const { ref, reactive, computed, watch, nextTick } = ctx.Vue || Vue;
+    const { ref, shallowRef, reactive, computed, watch, nextTick } = ctx.Vue || Vue;
 
     // External dependencies provided by app context
     const fetchAPI = ctx.fetchAPI || window.api?.fetchAPI;
@@ -120,7 +120,7 @@
     const reportViewMode = ref('document');
     const selectedReportDoc = ref(null);
 
-    const laporanList = ref([]);
+    const laporanList = shallowRef([]);
     const searchQuery = ref('');
     const laporanFilter = ref({
       startDate: '',
@@ -130,9 +130,31 @@
       trayCode: ''
     });
 
-    const assyTestReports = ctx.assyTestReports || ref([]);
-    const qcTestReports = ctx.qcTestReports || ref([]);
-    const warehouseReceiptReports = ctx.warehouseReceiptReports || ref([]);
+    const assyTestReports = ctx.assyTestReports || shallowRef([]);
+    const qcTestReports = ctx.qcTestReports || shallowRef([]);
+    const warehouseReceiptReports = ctx.warehouseReceiptReports || shallowRef([]);
+
+    // Debounce 200ms untuk searchQuery tiap tab laporan agar mengetik tidak memfilter 5.000+ baris tiap keystroke
+    const debouncedReportSearchQueries = reactive({
+      wo: '',
+      assembly: '',
+      assy_test: '',
+      qc_test: '',
+      warehouse_receipt: ''
+    });
+    const reportSearchTimers = {};
+    ['wo', 'assembly', 'assy_test', 'qc_test', 'warehouse_receipt'].forEach((tabKey) => {
+      watch(() => reportFilters.value[tabKey]?.searchQuery, (val) => {
+        if (reportSearchTimers[tabKey]) clearTimeout(reportSearchTimers[tabKey]);
+        if (!val) {
+          debouncedReportSearchQueries[tabKey] = '';
+          return;
+        }
+        reportSearchTimers[tabKey] = setTimeout(() => {
+          debouncedReportSearchQueries[tabKey] = val;
+        }, 200);
+      });
+    });
 
     const resetLaporanFilter = () => {
       laporanFilter.value = {
@@ -350,6 +372,9 @@
 
     const resetCurrentReportFilter = () => {
       const targetKey = currentTab.value === 'warehouse_receipt' ? 'warehouse_receipt' : (reportSubTab.value || 'wo');
+      if (targetKey) {
+        debouncedReportSearchQueries[targetKey] = '';
+      }
       reportFilters.value[targetKey] = {
         startDate: '',
         endDate: '',
@@ -476,8 +501,8 @@
       if (f.status && f.status.trim() !== '' && f.status !== 'Semua Status') {
         list = list.filter(it => (it.assembly_status || it.status || 'Good').toLowerCase() === f.status.toLowerCase());
       }
-      if (f.searchQuery) {
-        const q = f.searchQuery.toLowerCase().trim();
+      if (debouncedReportSearchQueries.assembly) {
+        const q = debouncedReportSearchQueries.assembly.toLowerCase().trim();
         list = list.filter(it => {
           return (it.part15_sn || '').toLowerCase().includes(q) ||
             (it.part1_sn || '').toLowerCase().includes(q) ||
@@ -590,8 +615,8 @@
           return String(t.status || t.session_status || '').toUpperCase().includes(targetStatus);
         });
       }
-      if (f.searchQuery) {
-        const q = f.searchQuery.toLowerCase().trim();
+      if (debouncedReportSearchQueries.wo) {
+        const q = debouncedReportSearchQueries.wo.toLowerCase().trim();
         list = list.filter(t =>
           ((t.part15_sn || t.p9_sn) && (t.part15_sn || t.p9_sn).toLowerCase().includes(q)) ||
           (t.part1_sn && t.part1_sn.toLowerCase().includes(q)) ||
@@ -675,8 +700,8 @@
           list = list.filter(t => (t.status || '').trim().toUpperCase() === targetStatus);
         }
       }
-      if (f.searchQuery) {
-        const q = f.searchQuery.toLowerCase().trim();
+      if (debouncedReportSearchQueries.assy_test) {
+        const q = debouncedReportSearchQueries.assy_test.toLowerCase().trim();
         list = list.filter(t =>
           (t.part15_sn && t.part15_sn.toLowerCase().includes(q)) ||
           (t.part12_sn && t.part12_sn.toLowerCase().includes(q)) ||
@@ -750,8 +775,8 @@
           list = list.filter(t => (t.status || '').trim().toUpperCase() === targetStatus);
         }
       }
-      if (f.searchQuery) {
-        const q = f.searchQuery.toLowerCase().trim();
+      if (debouncedReportSearchQueries.qc_test) {
+        const q = debouncedReportSearchQueries.qc_test.toLowerCase().trim();
         list = list.filter(t =>
           (t.part15_sn && t.part15_sn.toLowerCase().includes(q)) ||
           (t.part12_sn && t.part12_sn.toLowerCase().includes(q)) ||
@@ -830,8 +855,8 @@
           list = list.filter(w => (w.warehouse_receipt_status || '').trim().toUpperCase() === targetStatus);
         }
       }
-      if (f.searchQuery) {
-        const q = f.searchQuery.toLowerCase().trim();
+      if (debouncedReportSearchQueries.warehouse_receipt) {
+        const q = debouncedReportSearchQueries.warehouse_receipt.toLowerCase().trim();
         list = list.filter(w =>
           (w.part15_sn && w.part15_sn.toLowerCase().includes(q)) ||
           (w.part12_sn && w.part12_sn.toLowerCase().includes(q)) ||

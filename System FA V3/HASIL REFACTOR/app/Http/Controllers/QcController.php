@@ -528,10 +528,6 @@ class QcController extends Controller
 
                 't.product_type',
 
-                DB::raw("(SELECT COUNT(*) FROM part_replacement_requests WHERE part_replacement_requests.assembly_id = a.id AND part_replacement_requests.status = 'PENDING') as pending_replacement_count"),
-
-                DB::raw("(SELECT COUNT(*) FROM re_register_requests WHERE re_register_requests.status = 'PENDING' AND re_register_requests.sn IN (a.part15_sn, a.part1_sn, a.part12_sn)) as pending_rereg_count"),
-
                 DB::raw("CASE 
                     WHEN a.qc_status IN ('HOLD_QC', 'REWORK_QC') OR (a.qc_failure_reasons IS NOT NULL AND a.assy_failure_reasons IS NULL) THEN 'QC'
                     ELSE 'TESTER_ASSEMBLY'
@@ -624,6 +620,43 @@ class QcController extends Controller
 
 
         $items = $query->orderBy('a.id', 'desc')->get();
+
+        // Batch-load pending replacement & re-register counts (hilangkan correlated subqueries)
+        if ($items->isNotEmpty()) {
+            $assyIds = $items->pluck('assembly_id')->all();
+            $replCounts = DB::table('part_replacement_requests')
+                ->whereIn('assembly_id', $assyIds)
+                ->where('status', 'PENDING')
+                ->selectRaw('assembly_id, COUNT(*) as c')
+                ->groupBy('assembly_id')
+                ->pluck('c', 'assembly_id');
+
+            $holdSns = [];
+            foreach ($items as $it) {
+                if (!empty($it->part15_sn)) $holdSns[] = $it->part15_sn;
+                if (!empty($it->part1_sn)) $holdSns[] = $it->part1_sn;
+                if (!empty($it->part12_sn)) $holdSns[] = $it->part12_sn;
+            }
+            $holdSns = array_values(array_unique($holdSns));
+            $reregCounts = !empty($holdSns)
+                ? DB::table('re_register_requests')
+                    ->whereIn('sn', $holdSns)
+                    ->where('status', 'PENDING')
+                    ->selectRaw('sn, COUNT(*) as c')
+                    ->groupBy('sn')
+                    ->pluck('c', 'sn')
+                : collect();
+
+            foreach ($items as $it) {
+                $it->pending_replacement_count = (int) ($replCounts[$it->assembly_id] ?? 0);
+                $uniqueUnitSns = array_unique(array_filter([$it->part15_sn, $it->part1_sn, $it->part12_sn], fn($s) => $s !== null && $s !== ''));
+                $reregTotal = 0;
+                foreach ($uniqueUnitSns as $usn) {
+                    $reregTotal += (int) ($reregCounts[$usn] ?? 0);
+                }
+                $it->pending_rereg_count = $reregTotal;
+            }
+        }
 
         return $this->successResponse($items);
 

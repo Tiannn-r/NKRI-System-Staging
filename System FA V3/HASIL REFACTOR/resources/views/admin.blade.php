@@ -2074,7 +2074,7 @@
 
   <!-- VUE 3 APPLICATION LOGIC SCRIPT -->
   <script>
-    const { createApp, ref, reactive, computed, onMounted, nextTick, watch } = Vue;
+    const { createApp, ref, shallowRef, reactive, computed, onMounted, nextTick, watch } = Vue;
 
     createApp({
       setup() {
@@ -2304,12 +2304,12 @@
           updateChartDataFromRaw();
         };
 
-        const rawTraysList = ref([]);
-        const rawAssyTestsList = ref([]);
-        const rawQcTestsList = ref([]);
-        const rawWarehouseReceiptsList = ref([]);
-        const rawDeliveryOrdersList = ref([]);
-        const rawPendingReassemblyList = ref([]);
+        const rawTraysList = shallowRef([]);
+        const rawAssyTestsList = shallowRef([]);
+        const rawQcTestsList = shallowRef([]);
+        const rawWarehouseReceiptsList = shallowRef([]);
+        const rawDeliveryOrdersList = shallowRef([]);
+        const rawPendingReassemblyList = shallowRef([]);
         const lastSyncTimeStr = ref('');
         let autoUpdateTimer = null;
         let lastDailyTrendsData = [];

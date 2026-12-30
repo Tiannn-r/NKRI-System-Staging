@@ -20,7 +20,7 @@
   'use strict';
 
   window.createAdminModule = function (ctx) {
-    const { ref, reactive, computed, watch, nextTick } = ctx.Vue || Vue;
+    const { ref, shallowRef, markRaw, reactive, computed, watch, nextTick } = ctx.Vue || Vue;
 
     // External dependencies provided by app context
     const fetchAPI = ctx.fetchAPI || window.api?.fetchAPI;
@@ -143,7 +143,7 @@
         // Master Stock State
         const masterParts = ref([]);
         const stockSummary = ref({});
-        const masterStockList = ref([]);
+        const masterStockList = shallowRef([]);
         const masterFilter = ref({
           type: '',
           status: '',
@@ -162,7 +162,7 @@
 
         // User Management & Audit Trail State (Admin Only)
         const usersList = ref([]);
-        const auditLogsList = ref([]);
+        const auditLogsList = shallowRef([]);
         const editingUserId = ref(null);
         const showUserPw = ref(false);
         const userForm = ref({
@@ -2353,6 +2353,19 @@
           search: ''
         });
 
+        const debouncedAuditSearch = ref('');
+        let auditSearchTimer = null;
+        watch(() => auditFilter.value.search, (val) => {
+          if (auditSearchTimer) clearTimeout(auditSearchTimer);
+          if (!val) {
+            debouncedAuditSearch.value = '';
+            return;
+          }
+          auditSearchTimer = setTimeout(() => {
+            debouncedAuditSearch.value = val;
+          }, 200);
+        });
+
         const filteredAuditLogs = computed(() => {
           return auditLogsList.value.filter(log => {
             // 1. Date filter
@@ -2368,9 +2381,9 @@
               if (newSt !== targetStatus && oldSt !== targetStatus) return false;
             }
 
-            // 3. Search query
-            if (auditFilter.value.search && auditFilter.value.search.trim()) {
-              const q = auditFilter.value.search.toLowerCase().trim();
+            // 3. Search query (debounced 200ms)
+            if (debouncedAuditSearch.value && debouncedAuditSearch.value.trim()) {
+              const q = debouncedAuditSearch.value.toLowerCase().trim();
               const sn = (log.sn || '').toLowerCase();
               const partType = (String(log.part_type) || '').toLowerCase();
               const user = (log.actor_username || '').toLowerCase();
@@ -2385,6 +2398,7 @@
         });
 
         const resetAuditFilter = () => {
+          debouncedAuditSearch.value = '';
           auditFilter.value = {
             startDate: '',
             endDate: getTodayDateStr(),
@@ -2817,9 +2831,27 @@
           loading: false
         });
         const drillSearchQuery = ref('');
+        const debouncedDrillSearch = ref('');
+        let drillFilterDebounceTimer = null;
+        const drillScrollTop = ref(0);
+        const DRILL_ROW_EST_HEIGHT = 48;
+        const DRILL_OVERSCAN = 15;
+        const DRILL_VISIBLE_WINDOW = 45;
+
+        watch(drillSearchQuery, (val) => {
+          if (drillFilterDebounceTimer) clearTimeout(drillFilterDebounceTimer);
+          drillScrollTop.value = 0;
+          if (!val) {
+            debouncedDrillSearch.value = '';
+            return;
+          }
+          drillFilterDebounceTimer = setTimeout(() => {
+            debouncedDrillSearch.value = val;
+          }, 200);
+        });
 
         const filteredDrillList = computed(() => {
-          const q = (drillSearchQuery.value || '').trim().toLowerCase();
+          const q = (debouncedDrillSearch.value || '').trim().toLowerCase();
           if (!q) return drillData.value.list;
           return drillData.value.list.filter(item => {
             const sn = (item.sn || '').toLowerCase();
@@ -2832,14 +2864,43 @@
           });
         });
 
+        const drillVirtualRange = computed(() => {
+          const total = filteredDrillList.value.length;
+          if (total <= 120) {
+            return { start: 0, end: total, padTop: 0, padBottom: 0 };
+          }
+          const rawStart = Math.floor(drillScrollTop.value / DRILL_ROW_EST_HEIGHT);
+          const start = Math.max(0, rawStart - DRILL_OVERSCAN);
+          const end = Math.min(total, rawStart + DRILL_VISIBLE_WINDOW);
+          return {
+            start,
+            end,
+            padTop: start * DRILL_ROW_EST_HEIGHT,
+            padBottom: Math.max(0, (total - end) * DRILL_ROW_EST_HEIGHT),
+          };
+        });
+
+        const drillVirtualList = computed(() => {
+          const { start, end } = drillVirtualRange.value;
+          return filteredDrillList.value.slice(start, end);
+        });
+        const drillWindowStart = computed(() => drillVirtualRange.value.start);
+        const drillPadTop = computed(() => drillVirtualRange.value.padTop);
+        const drillPadBottom = computed(() => drillVirtualRange.value.padBottom);
+        const onDrillTableScroll = (e) => {
+          drillScrollTop.value = e?.target?.scrollTop || 0;
+        };
+
         const openStatusDrilldown = async (partType, status) => {
           drillData.value = {
             part_type: partType || '',
             status: status || '',
-            list: [],
+            list: markRaw([]),
             loading: true
           };
           drillSearchQuery.value = '';
+          debouncedDrillSearch.value = '';
+          drillScrollTop.value = 0;
           showStatusDrillModal.value = true;
 
           try {
@@ -2853,7 +2914,7 @@
 
             const json = await fetchAPI(url);
             if (json.ok) {
-              drillData.value.list = json.data || [];
+              drillData.value.list = markRaw(json.data || []);
             } else {
               triggerToast('Gagal Muat Data', json.error || 'Gagal memuat detail status', 'error');
             }
@@ -2883,7 +2944,7 @@
               }
               const json = await fetchAPI(url);
               if (json.ok) {
-                drillData.value.list = json.data || [];
+                drillData.value.list = markRaw(json.data || []);
               }
             } catch (e) {
               console.error(e);
@@ -3708,7 +3769,7 @@
       debouncedFetchMasterStockList, declinedRequestsCount, declinedSetsCount, declinedTotalCount,
       deleteAdminDeclinedSet, deleteAdminSetPart, deleteAdminVerifyRequest, deleteRecentlyAddedPart,
       deleteTestingPoint, deleteUser, downtimeFilter, downtimeLogsList,
-      drillData, drillSearchQuery, drillSearchTimer, editTestingPoint,
+      drillData, drillSearchQuery, drillSearchTimer, drillVirtualList, drillWindowStart, drillPadTop, drillPadBottom, onDrillTableScroll, editTestingPoint,
       editUser, editingTestingPointId, editingUserId, exportDrillListToExcel,
       fetchCmsDoSettings, fetchCmsErrorLogs, fetchCmsSlowQueries, fetchMasterStockList,
       filteredAdminPartsOnly, filteredAdminQCSets, filteredAdminReplacements, filteredAdminScrapRequests,

@@ -1,4 +1,4 @@
-    const { createApp, ref, computed, nextTick, onMounted, onUnmounted, watch } = Vue;
+    const { createApp, ref, shallowRef, computed, nextTick, onMounted, onUnmounted, watch } = Vue;
 
     const app = createApp({
       setup() {
@@ -1527,7 +1527,7 @@
 
         // Shared cross-module reactive state refs
         const activeAssyQCDocSlot = ref(null);
-        const warehouseReceiptReports = ref([]);
+        const warehouseReceiptReports = shallowRef([]);
         const selectedReceiptTrayCode = ref('');
         const selectedTravelerTrayCode = ref('');
         const currentLaporanSubTab = ref('dokumen');

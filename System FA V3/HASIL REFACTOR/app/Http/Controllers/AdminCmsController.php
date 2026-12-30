@@ -251,16 +251,90 @@ class AdminCmsController extends Controller
 
         $items = $query->orderBy('r.id', 'desc')->limit(300)->get();
 
+        if ($items->isEmpty()) {
+            return response()->json(['ok' => true, 'data' => $items]);
+        }
+
+        // Preload semua referensi dalam batch (menghindari N+1 query per item)
+        $targetSns = $items->pluck('sn')->filter()->unique()->values()->all();
+
+        $allRepls = DB::table('part_replacement_requests')
+            ->orderBy('id', 'desc')
+            ->get(['id', 'assembly_id', 'tray_id', 'set_number', 'reason', 'replacements_json', 'created_at']);
+
+        $replBySn = [];
+        foreach ($targetSns as $sn) {
+            $needle = '"old_sn":"' . $sn . '"';
+            foreach ($allRepls as $r) {
+                if ($r->replacements_json && str_contains((string) $r->replacements_json, $needle)) {
+                    $replBySn[$sn] = $r;
+                    break;
+                }
+            }
+        }
+
+        $replAssyIds = collect($replBySn)->pluck('assembly_id')->filter()->unique()->values()->all();
+        $assyById = !empty($replAssyIds)
+            ? DB::table('assemblies')->whereIn('id', $replAssyIds)->get()->keyBy('id')
+            : collect();
+
+        $replTrayIds = collect($replBySn)->map(function ($r) use ($assyById) {
+            return $r->tray_id ?: ($assyById->get($r->assembly_id)->tray_id ?? null);
+        })->filter()->unique()->values()->all();
+        $trayById = !empty($replTrayIds)
+            ? DB::table('trays')->whereIn('id', $replTrayIds)->get()->keyBy('id')
+            : collect();
+
+        // Fallback assemblies untuk item yang tidak punya entry replacement
+        $fallbackSns = array_values(array_diff($targetSns, array_keys($replBySn)));
+        $assyBy15 = [];
+        $assyBy1 = [];
+        $assyBy12 = [];
+        $assyByAny = [];
+        if (!empty($fallbackSns)) {
+            $fallbackAssemblies = DB::table('assemblies as a')
+                ->leftJoin('trays as t', 'a.tray_id', '=', 't.id')
+                ->select(['a.*', 't.tray_code', 't.source_document_mo'])
+                ->where(function ($q) use ($fallbackSns) {
+                    $q->whereIn('a.part15_sn', $fallbackSns)
+                      ->orWhereIn('a.part1_sn', $fallbackSns)
+                      ->orWhereIn('a.part12_sn', $fallbackSns);
+                })
+                ->orderBy('a.id', 'desc')
+                ->get();
+
+            foreach ($fallbackAssemblies as $fa) {
+                if ($fa->part15_sn && !isset($assyBy15[$fa->part15_sn])) $assyBy15[$fa->part15_sn] = $fa;
+                if ($fa->part1_sn && !isset($assyBy1[$fa->part1_sn])) $assyBy1[$fa->part1_sn] = $fa;
+                if ($fa->part12_sn && !isset($assyBy12[$fa->part12_sn])) $assyBy12[$fa->part12_sn] = $fa;
+                foreach ([$fa->part15_sn, $fa->part1_sn, $fa->part12_sn] as $fsn) {
+                    if ($fsn && !isset($assyByAny[$fsn])) $assyByAny[$fsn] = $fa;
+                }
+            }
+        }
+
+        // Batch-load audit log terbaru per (part_type, sn)
+        $auditRows = DB::table('part_audit_logs')
+            ->whereIn('sn', $targetSns)
+            ->whereIn('action_type', ['REPLACE_PART_REQUESTED', 'ADMIN_APPROVE_REPLACEMENT', 'HOLD_PART', 'DISASSEMBLE_PART', 'SUBMIT_HOLD'])
+            ->orderBy('id', 'desc')
+            ->get(['sn', 'part_type', 'reason']);
+        $auditByKey = [];
+        foreach ($auditRows as $ar) {
+            $k = $ar->part_type . '|' . $ar->sn;
+            if (!isset($auditByKey[$k])) {
+                $auditByKey[$k] = $ar;
+            }
+        }
+
         foreach ($items as $item) {
             // 1. Cari riwayat penggantian part (part_replacement_requests)
-            $repl = DB::table('part_replacement_requests')
-                ->where('replacements_json', 'LIKE', '%"old_sn":"' . $item->sn . '"%')
-                ->orderBy('id', 'desc')
-                ->first();
+            $repl = $replBySn[$item->sn] ?? null;
 
             if ($repl) {
-                $assy = DB::table('assemblies')->where('id', $repl->assembly_id)->first();
-                $tray = DB::table('trays')->where('id', $repl->tray_id ?: ($assy ? $assy->tray_id : null))->first();
+                $assy = $repl->assembly_id ? $assyById->get($repl->assembly_id) : null;
+                $trayKey = $repl->tray_id ?: ($assy ? $assy->tray_id : null);
+                $tray = $trayKey ? $trayById->get($trayKey) : null;
 
                 $item->previous_set_number = $repl->set_number ?: ($assy ? $assy->set_number : null);
                 $item->previous_tray_code = $tray ? $tray->tray_code : null;
@@ -280,28 +354,15 @@ class AdminCmsController extends Controller
                 $item->previous_assembly_reason = $repl->reason;
             } else {
                 // 2. Jika tidak ada di replacement, cari riwayat di tabel assemblies langsung
-                $assy = DB::table('assemblies as a')
-                    ->leftJoin('trays as t', 'a.tray_id', '=', 't.id')
-                    ->select([
-                        'a.*',
-                        't.tray_code',
-                        't.source_document_mo'
-                    ])
-                    ->where(function ($q) use ($item) {
-                        if ($item->part_type === '15') {
-                            $q->where('a.part15_sn', $item->sn);
-                        } elseif ($item->part_type === '1') {
-                            $q->where('a.part1_sn', $item->sn);
-                        } elseif ($item->part_type === '12') {
-                            $q->where('a.part12_sn', $item->sn);
-                        } else {
-                            $q->where('a.part15_sn', $item->sn)
-                              ->orWhere('a.part1_sn', $item->sn)
-                              ->orWhere('a.part12_sn', $item->sn);
-                        }
-                    })
-                    ->orderBy('a.id', 'desc')
-                    ->first();
+                if ($item->part_type === '15') {
+                    $assy = $assyBy15[$item->sn] ?? null;
+                } elseif ($item->part_type === '1') {
+                    $assy = $assyBy1[$item->sn] ?? null;
+                } elseif ($item->part_type === '12') {
+                    $assy = $assyBy12[$item->sn] ?? null;
+                } else {
+                    $assy = $assyByAny[$item->sn] ?? null;
+                }
 
                 if ($assy) {
                     $item->previous_set_number = $assy->set_number;
@@ -319,12 +380,7 @@ class AdminCmsController extends Controller
             }
 
             // 3. Ambil riwayat audit log jika ada catatan alasan pelepasan
-            $auditLog = DB::table('part_audit_logs')
-                ->where('sn', $item->sn)
-                ->where('part_type', $item->part_type)
-                ->whereIn('action_type', ['REPLACE_PART_REQUESTED', 'ADMIN_APPROVE_REPLACEMENT', 'HOLD_PART', 'DISASSEMBLE_PART', 'SUBMIT_HOLD'])
-                ->orderBy('id', 'desc')
-                ->first();
+            $auditLog = $auditByKey[$item->part_type . '|' . $item->sn] ?? null;
             if ($auditLog) {
                 $item->audit_log_reason = $auditLog->reason;
             }
@@ -367,34 +423,17 @@ class AdminCmsController extends Controller
             ]);
         }
 
+        // Preload map users sekali saja untuk hilangkan 6x LEFT JOIN users dengan OR
+        $allUsersMap = [];
+        foreach (DB::table('users')->get(['username', 'full_name']) as $u) {
+            if ($u->username) $allUsersMap[strtolower(trim($u->username))] = $u->full_name;
+            if ($u->full_name) $allUsersMap[strtolower(trim($u->full_name))] = $u->full_name;
+        }
+
         // Assemblies dari Perakitan, TF1, dan Pengembalian/Receipts (Declined)
         $assyQuery = DB::table('assemblies as a')
             ->whereIn('a.id', $matchingAssyIds)
             ->join('trays as t', 'a.tray_id', '=', 't.id')
-            ->leftJoin('users as u_assy', function ($join) {
-                $join->on('a.pic_assembly', '=', 'u_assy.username')
-                     ->orOn('a.pic_assembly', '=', 'u_assy.full_name');
-            })
-            ->leftJoin('users as u_wh', function ($join) {
-                $join->on('t.pic_warehouse', '=', 'u_wh.username')
-                     ->orOn('t.pic_warehouse', '=', 'u_wh.full_name');
-            })
-            ->leftJoin('users as u_qc', function ($join) {
-                $join->on('a.qc_tested_by', '=', 'u_qc.username')
-                     ->orOn('a.qc_tested_by', '=', 'u_qc.full_name');
-            })
-            ->leftJoin('master_stocks as ms15', function ($join) {
-                $join->on('ms15.sn', '=', 'a.part15_sn')
-                     ->where('ms15.part_type', '=', '15');
-            })
-            ->leftJoin('master_stocks as ms1', function ($join) {
-                $join->on('ms1.sn', '=', 'a.part1_sn')
-                     ->where('ms1.part_type', '=', '1');
-            })
-            ->leftJoin('master_stocks as ms12', function ($join) {
-                $join->on('ms12.sn', '=', 'a.part12_sn')
-                     ->where('ms12.part_type', '=', '12');
-            })
             ->select([
                 'a.*',
                 'a.id as assembly_id',
@@ -404,12 +443,9 @@ class AdminCmsController extends Controller
                 't.status as tray_status',
                 't.session_status as tray_session_status',
                 't.return_verified as tray_return_verified',
-                'ms15.status as p15_status',
-                'ms1.status as p1_status',
-                'ms12.status as p12_status',
-                DB::raw("COALESCE(u_assy.full_name, a.pic_assembly) as pic_assembly"),
-                DB::raw("COALESCE(u_wh.full_name, t.pic_warehouse) as pic_warehouse"),
-                DB::raw("COALESCE(u_qc.full_name, a.qc_tested_by) as pic_qc"),
+                'a.pic_assembly',
+                't.pic_warehouse',
+                'a.qc_tested_by as pic_qc',
                 't.created_at as tray_created_at',
             ])
             ->orderBy('a.id', 'desc')
@@ -456,30 +492,6 @@ class AdminCmsController extends Controller
         // 2. Assemblies dari QC yang bermasalah / PENDING_ADMIN_QC
         $qcQuery = DB::table('assemblies as a')
             ->join('trays as t', 'a.tray_id', '=', 't.id')
-            ->leftJoin('users as u_qc', function ($join) {
-                $join->on('a.qc_tested_by', '=', 'u_qc.username')
-                     ->orOn('a.qc_tested_by', '=', 'u_qc.full_name');
-            })
-            ->leftJoin('users as u_assy', function ($join) {
-                $join->on('a.pic_assembly', '=', 'u_assy.username')
-                     ->orOn('a.pic_assembly', '=', 'u_assy.full_name');
-            })
-            ->leftJoin('users as u_wh', function ($join) {
-                $join->on('t.pic_warehouse', '=', 'u_wh.username')
-                     ->orOn('t.pic_warehouse', '=', 'u_wh.full_name');
-            })
-            ->leftJoin('master_stocks as ms15', function ($join) {
-                $join->on('ms15.sn', '=', 'a.part15_sn')
-                     ->where('ms15.part_type', '=', '15');
-            })
-            ->leftJoin('master_stocks as ms1', function ($join) {
-                $join->on('ms1.sn', '=', 'a.part1_sn')
-                     ->where('ms1.part_type', '=', '1');
-            })
-            ->leftJoin('master_stocks as ms12', function ($join) {
-                $join->on('ms12.sn', '=', 'a.part12_sn')
-                     ->where('ms12.part_type', '=', '12');
-            })
             ->select([
                 'a.*',
                 'a.id as assembly_id',
@@ -489,12 +501,9 @@ class AdminCmsController extends Controller
                 't.status as tray_status',
                 't.session_status as tray_session_status',
                 't.return_verified as tray_return_verified',
-                'ms15.status as p15_status',
-                'ms1.status as p1_status',
-                'ms12.status as p12_status',
-                DB::raw("COALESCE(u_qc.full_name, a.qc_tested_by) as pic_qc"),
-                DB::raw("COALESCE(u_assy.full_name, a.pic_assembly) as pic_assembly"),
-                DB::raw("COALESCE(u_wh.full_name, t.pic_warehouse) as pic_warehouse"),
+                'a.qc_tested_by as pic_qc',
+                'a.pic_assembly',
+                't.pic_warehouse',
                 't.created_at as tray_created_at',
                 DB::raw("'QC' as stage"),
                 DB::raw("'qc' as process_stage"),
@@ -537,7 +546,7 @@ class AdminCmsController extends Controller
                 ->all();
         }
 
-        $enrich = function ($row) use ($stockStatuses) {
+        $enrich = function ($row) use ($stockStatuses, $allUsersMap) {
             $isDec = (bool)($row->is_declined ?? false) ||
                      strtoupper((string)($row->verified_status ?? '')) === 'DECLINED' ||
                      strtoupper((string)($row->status ?? '')) === 'DECLINE' ||
@@ -547,6 +556,16 @@ class AdminCmsController extends Controller
                 $isDecGR = strtoupper((string)($row->warehouse_receipt_status ?? '')) === 'DECLINED' || !empty($row->warehouse_receipt_at);
                 $row->declined_source = $isDecGR ? 'GR' : 'PG';
                 $row->declined_source_label = $isDecGR ? 'Good Receipts (GR)' : 'Pengembalian Gudang (PG)';
+            }
+
+            if (!empty($row->pic_assembly)) {
+                $row->pic_assembly = $allUsersMap[strtolower(trim((string) $row->pic_assembly))] ?? $row->pic_assembly;
+            }
+            if (!empty($row->pic_warehouse)) {
+                $row->pic_warehouse = $allUsersMap[strtolower(trim((string) $row->pic_warehouse))] ?? $row->pic_warehouse;
+            }
+            if (!empty($row->pic_qc)) {
+                $row->pic_qc = $allUsersMap[strtolower(trim((string) $row->pic_qc))] ?? $row->pic_qc;
             }
 
             $row->p15_status = $stockStatuses[$row->part15_sn] ?? ($isDec ? 'Declined' : 'Allocated');

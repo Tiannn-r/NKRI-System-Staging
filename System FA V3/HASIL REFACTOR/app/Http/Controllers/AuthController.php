@@ -16,7 +16,7 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        $user = User::whereRaw('LOWER(username) = ?', [strtolower(trim($request->username))])->first();
+        $user = User::where('username', trim($request->username))->first();
 
         if (!$user) {
             return $this->errorResponse('Username atau password salah', 401);
