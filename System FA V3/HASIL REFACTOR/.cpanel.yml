@@ -3,16 +3,22 @@ deployment:
   tasks:
     - export BACKENDPATH=/home/wwwnangg/staging_finalassy
     - export PUBLICPATH=/home/wwwnangg/public_html/staging-finalassy.nanggala.co.id
-    - /bin/mkdir -p $BACKENDPATH $PUBLICPATH
-    - /usr/bin/rsync -a --delete "System FA V3/HASIL REFACTOR/app/" "$BACKENDPATH/app/"
-    - /usr/bin/rsync -a --exclude="cache/*.php" "System FA V3/HASIL REFACTOR/bootstrap/" "$BACKENDPATH/bootstrap/"
-    - /usr/bin/rsync -a --delete "System FA V3/HASIL REFACTOR/config/" "$BACKENDPATH/config/"
-    - /usr/bin/rsync -a --delete "System FA V3/HASIL REFACTOR/database/" "$BACKENDPATH/database/"
-    - /usr/bin/rsync -a --delete "System FA V3/HASIL REFACTOR/resources/" "$BACKENDPATH/resources/"
-    - /usr/bin/rsync -a --delete "System FA V3/HASIL REFACTOR/routes/" "$BACKENDPATH/routes/"
-    - /bin/cp -a "System FA V3/HASIL REFACTOR/composer.json" "$BACKENDPATH/"
-    - /bin/cp -a "System FA V3/HASIL REFACTOR/composer.lock" "$BACKENDPATH/"
-    - /usr/bin/rsync -a --exclude="index.php" --exclude=".htaccess" --exclude="uploads/" --exclude="storage/" --exclude="error_log" "System FA V3/HASIL REFACTOR/public/" "$PUBLICPATH/"
-    - /usr/bin/rsync -a --exclude="index.php" --exclude=".htaccess" --exclude="uploads/" --exclude="storage/" "System FA V3/HASIL REFACTOR/public/" "$BACKENDPATH/public/"
-    - /bin/rm -f "$BACKENDPATH/bootstrap/cache/"*.php
-    - PHP_BIN=$(command -v ea-php83 || command -v /opt/cpanel/ea-php83/root/usr/bin/php || command -v php || echo php); $PHP_BIN "$BACKENDPATH/artisan" config:cache && $PHP_BIN "$BACKENDPATH/artisan" route:cache && $PHP_BIN "$BACKENDPATH/artisan" view:cache || true
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/app" $BACKENDPATH/
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/bootstrap" $BACKENDPATH/
+    - /bin/rm -f $BACKENDPATH/bootstrap/cache/*.php
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/config" $BACKENDPATH/
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/database" $BACKENDPATH/
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/resources" $BACKENDPATH/
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/routes" $BACKENDPATH/
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/composer.json" $BACKENDPATH/
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/composer.lock" $BACKENDPATH/
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/public/js" $PUBLICPATH/
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/public/build" $PUBLICPATH/
+    - /bin/rm -f $PUBLICPATH/html2pdf.bundle.min.js
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/public/js" $BACKENDPATH/public/
+    - /bin/cp -a "System FA V3/HASIL REFACTOR/public/build" $BACKENDPATH/public/
+    - /bin/rm -f $BACKENDPATH/public/html2pdf.bundle.min.js
+    - /opt/cpanel/ea-php84/root/usr/bin/php $BACKENDPATH/artisan migrate --path=database/migrations/2026_12_30_000001_optimize_performance_indexes.php --force || php $BACKENDPATH/artisan migrate --path=database/migrations/2026_12_30_000001_optimize_performance_indexes.php --force || true
+    - /opt/cpanel/ea-php84/root/usr/bin/php $BACKENDPATH/artisan config:cache || php $BACKENDPATH/artisan config:cache || true
+    - /opt/cpanel/ea-php84/root/usr/bin/php $BACKENDPATH/artisan route:cache || php $BACKENDPATH/artisan route:cache || true
+    - /opt/cpanel/ea-php84/root/usr/bin/php $BACKENDPATH/artisan view:cache || php $BACKENDPATH/artisan view:cache || true
