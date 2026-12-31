@@ -519,7 +519,7 @@
             <div
               class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
               <div class="flex items-center gap-3 flex-wrap">
-                <button type="button" @click="showQCTestModal = false"
+                <button type="button" @click="closeQCTestModal"
                   class="bg-white hover:bg-slate-100 text-slate-700 font-bold py-2 px-3.5 rounded-xl text-xs border border-slate-300 flex items-center gap-2 shadow-xs active:scale-95 transition cursor-pointer">
                   <i class="fa-solid fa-arrow-left"></i>
                   <span>Kembali</span>

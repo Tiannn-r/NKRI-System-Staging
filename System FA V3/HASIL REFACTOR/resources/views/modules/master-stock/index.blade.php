@@ -388,24 +388,6 @@
             </div>
           </div>
 
-          <!-- Pagination Controls -->
-          <div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
-            <span class="text-slate-500">
-              Total: <strong>{{ masterFilter.total }}</strong> item (Halaman {{ masterFilter.page }} dari {{
-              masterFilter.totalPages }})
-            </span>
-            <div class="flex items-center space-x-1.5">
-              <button :disabled="masterFilter.page <= 1" @click="fetchMasterStockList(masterFilter.page - 1)"
-                class="bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 font-bold px-3 py-1.5 rounded-lg transition">
-                <i class="fa-solid fa-chevron-left"></i> Sebelumnya
-              </button>
-              <button :disabled="masterFilter.page >= masterFilter.totalPages"
-                @click="fetchMasterStockList(masterFilter.page + 1)"
-                class="bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 font-bold px-3 py-1.5 rounded-lg transition">
-                Berikutnya <i class="fa-solid fa-chevron-right"></i>
-              </button>
-            </div>
-          </div>
         </div>
 
       </section>

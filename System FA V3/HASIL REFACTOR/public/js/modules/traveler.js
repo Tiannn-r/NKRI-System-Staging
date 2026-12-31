@@ -157,15 +157,34 @@
       search: ''
     });
 
+    // Pre-index warehouseReceiptReports sekali saja (O(N)) agar filteredPrintTrays tidak memfilter 5.000+ baris berulang di sort/loop
+    const whReceiptStatsByTray = computed(() => {
+      const countsByCode = new Map();
+      const countsById = new Map();
+      const items = warehouseReceiptReports.value || [];
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (!it) continue;
+        if (it.tray_code) {
+          countsByCode.set(it.tray_code, (countsByCode.get(it.tray_code) || 0) + 1);
+        }
+        if (it.tray_id !== undefined && it.tray_id !== null) {
+          countsById.set(it.tray_id, (countsById.get(it.tray_id) || 0) + 1);
+        }
+      }
+      return { countsByCode, countsById };
+    });
+
     const getPrintDocSetCount = (t) => {
       if (!t) return 0;
       const docType = activePrintDocType.value;
 
-      // 1. Dokumen Penerimaan Gudang (WH/GR):
+      // 1. Dokumen Penerimaan Gudang (WH/GR): O(1) Map lookup
       if (docType === 'wh_gr') {
-        const rcptCount = (warehouseReceiptReports.value || []).filter(it => {
-          return it.tray_code === t.tray_code || (t.id && (it.tray_id === t.id || it.tray_id === t.tray_id));
-        }).length;
+        const stats = whReceiptStatsByTray.value;
+        const byCode = t.tray_code ? (stats.countsByCode.get(t.tray_code) || 0) : 0;
+        const byId = byCode > 0 ? 0 : (t.id ? (stats.countsById.get(t.id) || 0) : (t.tray_id ? (stats.countsById.get(t.tray_id) || 0) : 0));
+        const rcptCount = byCode || byId;
         if (rcptCount > 0) return rcptCount;
         const fin = Number(t.finished_count || 0);
         return fin > 0 ? fin : Number(t.total_sets || 15);
@@ -212,6 +231,13 @@
     });
 
     const filteredPrintTrays = computed(() => {
+      const stats = whReceiptStatsByTray.value;
+      const hasReceipt = (tray) => {
+        if (!tray) return false;
+        if (tray.tray_code && stats.countsByCode.has(tray.tray_code)) return true;
+        return Boolean(tray.id && stats.countsById.has(tray.id));
+      };
+
       let list = (traysList.value || []).filter(t => {
         const isPU = isPUTray(t);
 
@@ -221,7 +247,7 @@
           if (!isPU) return false;
         } else if (activePrintDocType.value === 'wh_gr') {
           if (isPU) {
-            const puHasSpecificReceipt = (warehouseReceiptReports.value || []).some(it => it.tray_code === t.tray_code);
+            const puHasSpecificReceipt = Boolean(t.tray_code && stats.countsByCode.has(t.tray_code));
             if (!puHasSpecificReceipt) return false;
           }
         }
@@ -257,11 +283,6 @@
       });
 
       if (activePrintDocType.value === 'wh_gr') {
-        const hasReceipt = (tray) => {
-          return (warehouseReceiptReports.value || []).some(it => {
-            return (it.tray_code === tray.tray_code) || (tray.id && it.tray_id === tray.id);
-          });
-        };
         return list.sort((a, b) => (hasReceipt(b) ? 1 : 0) - (hasReceipt(a) ? 1 : 0) || (b.id || 0) - (a.id || 0));
       }
 

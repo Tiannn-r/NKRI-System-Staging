@@ -277,7 +277,7 @@
       }
       reportSubTab.value = sub;
       initReportsTab(sub);
-      navigateTo('report', sub, isFromPopState);
+      navigateTo('report', sub, isFromPopState, { skipAutoFetch: true });
     };
 
     const initReportsTab = (targetSub = null) => {

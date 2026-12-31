@@ -969,95 +969,54 @@ class ReportController extends Controller
 
 
 
+        // Preload map users sekali saja untuk hilangkan 3x LEFT JOIN users dengan OR
+        $allUsers = DB::table('users')->get(['username', 'full_name']);
+        $userNameMap = [];
+        $matchedUserKeys = [];
+        $opLowerFilter = $operator ? strtolower($operator) : '';
+        foreach ($allUsers as $u) {
+            if ($u->username) $userNameMap[strtolower(trim($u->username))] = $u->full_name;
+            if ($u->full_name) $userNameMap[strtolower(trim($u->full_name))] = $u->full_name;
+            if ($opLowerFilter && $u->full_name && str_contains(strtolower($u->full_name), $opLowerFilter)) {
+                if ($u->username) $matchedUserKeys[] = $u->username;
+                $matchedUserKeys[] = $u->full_name;
+            }
+        }
+        $matchedUserKeys = array_values(array_unique($matchedUserKeys));
+
         $query = DB::table('assemblies as a')
-
             ->join('trays as t', 'a.tray_id', '=', 't.id')
-
-            ->leftJoin('users as u_wh', function ($j) {
-
-                $j->on('a.warehouse_receipt_by', '=', 'u_wh.username')
-
-                  ->orOn('a.warehouse_receipt_by', '=', 'u_wh.full_name');
-
-            })
-
-            ->leftJoin('users as u_op', function ($j) {
-
-                $j->on('a.pic_assembly', '=', 'u_op.username')
-
-                  ->orOn('a.pic_assembly', '=', 'u_op.full_name');
-
-            })
-
-            ->leftJoin('users as u_qc', function ($j) {
-
-                $j->on('a.qc_tested_by', '=', 'u_qc.username')
-
-                  ->orOn('a.qc_tested_by', '=', 'u_qc.full_name');
-
-            })
-
             ->select([
-
                 'a.id as assembly_id',
-
                 'a.tray_id',
-
                 'a.set_number',
-
                 'a.part15_sn',
-
                 'a.part12_sn',
-
                 'a.part1_sn',
-
                 'a.original_assembly_status',
                 DB::raw("COALESCE(a.original_assembly_status, CASE WHEN a.status = 'Dirakit Ulang' THEN 'Good' ELSE a.status END, 'Good') as assembly_status"),
-
                 DB::raw("COALESCE(a.status, 'Good') as barang_status"),
-
                 'a.started_at',
-
                 'a.finished_at',
-
                 'a.pic_assembly',
-
-                DB::raw("COALESCE(u_op.full_name, a.pic_assembly) as pic_assembly_name"),
-
+                'a.pic_assembly as pic_assembly_name',
                 'a.assy_tester_username',
-
-                DB::raw("COALESCE(a.assy_tester_username, u_op.full_name, a.pic_assembly) as tf1_tester_name"),
-
+                DB::raw("COALESCE(a.assy_tester_username, a.pic_assembly) as tf1_tester_name"),
                 'a.assy_doc_number',
-
                 'a.assy_doc_number as tf1_doc_number',
-
                 DB::raw("'[]' as assy_test_checklist"),
-
                 DB::raw("'[]' as tf1_test_checklist"),
-
                 DB::raw("COALESCE(a.assy_test_status, 'Good') as assy_test_status"),
-
                 'a.qc_doc_number',
-
                 'a.qc_doc_number as qc_test_doc_number',
-
                 'a.qc_status',
-
                 'a.qc_status as qc_test_status',
-
                 'a.qc_notes as qc_test_checklist',
-
                 'a.qc_tested_at',
-
                 'a.qc_tested_by',
-
-                DB::raw("CASE WHEN a.qc_tested_by IN ('tester', 'qc_inspector', 'inspector_qc', 'admin') THEN 'Administrator NKRI' ELSE COALESCE(u_qc.full_name, a.qc_tested_by) END as qc_tester_name"),
-
-                DB::raw("CASE WHEN a.qc_tested_by IN ('tester', 'qc_inspector', 'inspector_qc', 'admin') THEN 'Administrator NKRI' ELSE COALESCE(u_qc.full_name, a.qc_tested_by) END as pic_qc"),
-
+                'a.qc_tested_by as qc_tester_name',
+                'a.qc_tested_by as pic_qc',
                 'a.reason',
-
                 DB::raw("CASE 
                     WHEN a.warehouse_receipt_status IN ('ACCEPTED', 'ACC', 'DECLINED') THEN a.warehouse_receipt_status 
                     WHEN a.verified_status IN ('ACC', 'ACCEPTED') THEN 'ACCEPTED'
@@ -1065,64 +1024,39 @@ class ReportController extends Controller
                     WHEN a.warehouse_receipt_status IS NOT NULL AND a.warehouse_receipt_status != '' THEN a.warehouse_receipt_status
                     ELSE 'PENDING'
                 END as warehouse_receipt_status"),
-
                 'a.verified_status',
-
                 'a.warehouse_receipt_at',
                 DB::raw("COALESCE(a.warehouse_receipt_at, a.qc_tested_at, a.finished_at, a.created_at, t.verified_at, t.created_at) as effective_warehouse_receipt_at"),
                 'a.created_at as created_at',
                 't.verified_at',
                 't.verified_by_user',
                 't.pic_warehouse',
-
                 'a.warehouse_receipt_by',
-
                 DB::raw("COALESCE(a.declined_reason, a.reason) as declined_reason"),
-
                 DB::raw("COALESCE(a.declined_reason, a.reason) as warehouse_decline_reason"),
-
                 'a.warehouse_doc_number',
-
                 't.tray_code',
-
                 't.source_document_mo',
-
                 't.product_type',
-
-                DB::raw("CASE WHEN a.warehouse_receipt_by IN ('tester', 'qc_inspector', 'inspector_qc', 'admin', 'Gudang', 'gudang') THEN 'Administrator NKRI' ELSE COALESCE(u_wh.full_name, a.warehouse_receipt_by, t.verified_by_user, 'Administrator NKRI') END as warehouse_receipt_by_name"),
-
+                DB::raw("COALESCE(a.warehouse_receipt_by, t.verified_by_user, 'Administrator NKRI') as warehouse_receipt_by_name"),
             ])
-
-            ->whereIn(DB::raw("UPPER(COALESCE(a.qc_status, ''))"), ['GOOD', 'GOOD_QC', 'PASS', 'PASSED']);
-
-
+            ->whereIn('a.qc_status', ['GOOD', 'GOOD_QC', 'PASS', 'PASSED']);
 
         // Filters
-
         if ($startDate) {
-
             $query->whereDate(DB::raw("COALESCE(a.warehouse_receipt_at, a.qc_tested_at, a.finished_at)"), '>=', $startDate);
-
         }
-
         if ($endDate) {
-
             $query->whereDate(DB::raw("COALESCE(a.warehouse_receipt_at, a.qc_tested_at, a.finished_at)"), '<=', $endDate);
-
         }
-
         if ($operator) {
-
-            $query->where(function ($w) use ($operator) {
-
+            $query->where(function ($w) use ($operator, $matchedUserKeys) {
                 $like = "%{$operator}%";
-
-                $w->where('a.warehouse_receipt_by', 'LIKE', $like)
-
-                  ->orWhere('u_wh.full_name', 'LIKE', $like);
-
+                $w->where('a.warehouse_receipt_by', 'LIKE', $like);
+                if (!empty($matchedUserKeys)) {
+                    $w->orWhereIn('a.warehouse_receipt_by', $matchedUserKeys);
+                }
             });
-
         }
 
         if ($docNumber) {
@@ -1228,28 +1162,47 @@ class ReportController extends Controller
                 break;
 
             case 'operator':
-
-                $query->orderBy(DB::raw("COALESCE(u_wh.full_name, a.warehouse_receipt_by)"), $order)->orderBy('a.id', $order);
-
+                $query->orderBy('a.warehouse_receipt_by', $order)->orderBy('a.id', $order);
                 break;
 
             case 'status':
-
                 $query->orderBy(DB::raw("COALESCE(a.warehouse_receipt_status, 'PENDING')"), $order)->orderBy('a.id', $order);
-
                 break;
 
             default:
-
                 $query->orderBy(DB::raw("COALESCE(a.warehouse_receipt_at, a.qc_tested_at, a.finished_at)"), $order)->orderBy('a.id', $order);
-
                 break;
-
         }
 
-
-
         $rows = $query->get();
+
+        $adminRoles = ['tester', 'qc_inspector', 'inspector_qc', 'admin'];
+        $whAdminRoles = ['tester', 'qc_inspector', 'inspector_qc', 'admin', 'Gudang', 'gudang'];
+        foreach ($rows as $row) {
+            if ($row->pic_assembly !== null) {
+                $row->pic_assembly_name = $userNameMap[strtolower(trim((string) $row->pic_assembly))] ?? $row->pic_assembly;
+            }
+            if (!$row->assy_tester_username && $row->pic_assembly !== null) {
+                $row->tf1_tester_name = $row->pic_assembly_name;
+            }
+            if ($row->qc_tested_by && in_array($row->qc_tested_by, $adminRoles, true)) {
+                $row->qc_tester_name = 'Administrator NKRI';
+                $row->pic_qc = 'Administrator NKRI';
+            } elseif ($row->qc_tested_by !== null) {
+                $mappedQc = $userNameMap[strtolower(trim((string) $row->qc_tested_by))] ?? $row->qc_tested_by;
+                $row->qc_tester_name = $mappedQc;
+                $row->pic_qc = $mappedQc;
+            }
+            if ($row->warehouse_receipt_by && in_array($row->warehouse_receipt_by, $whAdminRoles, true)) {
+                $row->warehouse_receipt_by_name = 'Administrator NKRI';
+            } elseif ($row->warehouse_receipt_by) {
+                $row->warehouse_receipt_by_name = $userNameMap[strtolower(trim((string) $row->warehouse_receipt_by))] ?? $row->warehouse_receipt_by;
+            } elseif ($row->verified_by_user) {
+                $row->warehouse_receipt_by_name = $row->verified_by_user;
+            } else {
+                $row->warehouse_receipt_by_name = 'Administrator NKRI';
+            }
+        }
 
         return $this->successResponse($rows);
 

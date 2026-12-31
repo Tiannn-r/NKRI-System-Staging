@@ -1152,35 +1152,6 @@
               </tr>
             </tbody>
           </table>
-          <!-- Pagination Bar: gudangVerif -->
-          <div
-            class="flex items-center justify-between px-3 py-2.5 border-t border-slate-100 bg-slate-50/60 rounded-b-xl  select-none no-print">
-            <span class="text-[11px] text-slate-500 font-semibold">
-              Hal <strong class="text-slate-700">{{ pgState.gudangVerif.page }}</strong> / {{ totalPgGudangVerif }}
-              <span class="text-slate-400 ml-1">({{ (gudangVerifySets||[]).length }} data)</span>
-            </span>
-            <div class="flex items-center gap-1">
-              <button type="button" @click="pgState.gudangVerif.page = 1" :disabled="pgState.gudangVerif.page <= 1"
-                class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed text-slate-500 text-[10px] shadow-sm">
-                <i class="fa-solid fa-angles-left"></i>
-              </button>
-              <button type="button" @click="pgState.gudangVerif.page--" :disabled="pgState.gudangVerif.page <= 1"
-                class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed text-slate-500 text-[10px] shadow-sm">
-                <i class="fa-solid fa-angle-left"></i>
-              </button>
-              <span class="text-[11px] font-black text-slate-800 px-2">{{ pgState.gudangVerif.page }}</span>
-              <button type="button" @click="pgState.gudangVerif.page++"
-                :disabled="pgState.gudangVerif.page >= totalPgGudangVerif"
-                class="w-7 h-7 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-30 flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed text-white text-[10px] shadow-sm">
-                <i class="fa-solid fa-angle-right"></i>
-              </button>
-              <button type="button" @click="pgState.gudangVerif.page = totalPgGudangVerif"
-                :disabled="pgState.gudangVerif.page >= totalPgGudangVerif"
-                class="w-7 h-7 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-30 flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed text-white text-[10px] shadow-sm">
-                <i class="fa-solid fa-angles-right"></i>
-              </button>
-            </div>
-          </div>
         </div>
 
         <!-- Footer -->

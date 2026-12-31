@@ -940,9 +940,9 @@
             reportSubTab.value = targetSub;
             targetHash = '#report/' + targetSub;
             targetKey = 'report/' + targetSub;
-            if (reportsModule && typeof reportsModule.initReportsTab === 'function') {
+            if ((!navOptions || !navOptions.skipAutoFetch) && reportsModule && typeof reportsModule.initReportsTab === 'function') {
               reportsModule.initReportsTab(targetSub);
-            } else {
+            } else if (!navOptions || !navOptions.skipAutoFetch) {
               if (targetSub === 'wo') {
                 if (typeof loadLaporan === 'function') loadLaporan();
                 if (typeof loadTrays === 'function') loadTrays();

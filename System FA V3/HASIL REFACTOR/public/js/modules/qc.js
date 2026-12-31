@@ -372,7 +372,10 @@
             is_view_mode: isViewMode || !isPending || userRole.value === 'gudang' || userRole.value === 'assembly'
           };
           if (currentTab.value !== 'qc') {
+            window.__qcReturnTab = currentTab.value;
             currentTab.value = 'qc';
+          } else if (!showQCTestModal.value) {
+            window.__qcReturnTab = null;
           }
           // Lazy-load 17-point checklist bila item belum membawa assy_test_checklist penuh
           const targetAssyId = item.assembly_id || (item.id && item.id < 1000000 ? item.id : null);
@@ -391,6 +394,16 @@
           }
           isQCAssyTableExpanded.value = true;
           showQCTestModal.value = true;
+        };
+
+        const closeQCTestModal = () => {
+          showQCTestModal.value = false;
+          const returnTab = window.__qcReturnTab;
+          window.__qcReturnTab = null;
+          if (returnTab && returnTab !== 'qc') {
+            selectedQCTrayCode.value = null;
+            navigateTo(returnTab);
+          }
         };
 
         const handleHoldItemDetail = (item) => {
@@ -703,6 +716,7 @@
       totalPgQcTraySummary,
       qcPendingCount,
       openQCTestModal,
+      closeQCTestModal,
       handleHoldItemDetail,
       submitQCTestDecision,
       printWHQCDoc,
