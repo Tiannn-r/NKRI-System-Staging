@@ -187,7 +187,15 @@
                         </button>
                       </td>
                     </tr>
-                    <tr v-if="qcTraySummaryList.length === 0">
+                    <tr v-if="isDataFetching && qcTraySummaryList.length === 0">
+                      <td colspan="7" class="py-12 text-center text-slate-500">
+                        <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                          <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
+                          <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
+                        </div>
+                      </td>
+                    </tr>
+                    <tr v-else-if="qcTraySummaryList.length === 0">
                       <td colspan="7" class="py-12 text-center text-slate-400 font-medium">
                         <i class="fa-solid fa-inbox text-3xl mb-2 text-slate-300 block"></i>
                         Tidak ada data dokumen tray yang menunggu atau telah diproses QC.

@@ -2414,12 +2414,14 @@
         const loadMasterStocksSummary = async () => {
           try {
             const json = await fetchAPI('/master/stocks_summary');
-            if (json.ok) {
+            if (json && json.ok) {
               const map = {};
-              json.data.forEach(item => {
+              (json.data || []).forEach(item => {
                 map[item.part_type] = item;
               });
               stockSummary.value = map;
+            } else {
+              triggerToast('Error', (json && (json.message || json.error)) || 'Gagal memuat ringkasan Master Stok.', 'error');
             }
           } catch (e) {
             triggerToast('Error', e.message, 'error');
@@ -2438,13 +2440,15 @@
             if (masterFilter.value.q) url += `&q=${encodeURIComponent(masterFilter.value.q.trim())}`;
 
             const json = await fetchAPI(url);
-            if (json.ok) {
-              masterStockList.value = json.data;
+            if (json && json.ok) {
+              masterStockList.value = json.data || [];
               masterFilter.value.total = json.total || 0;
               masterFilter.value.totalPages = Math.max(1, Math.ceil((json.total || 0) / (json.limit || 100)));
               if (pgState && pgState.masterStock) {
                 pgState.masterStock.page = 1;
               }
+            } else {
+              triggerToast('Error', (json && (json.message || json.error)) || 'Gagal memuat daftar Master Stok.', 'error');
             }
           } catch (e) {
             triggerToast('Error', e.message, 'error');
@@ -2454,8 +2458,14 @@
         let masterStockSearchTimer = null;
         const debouncedFetchMasterStockList = () => {
           if (masterStockSearchTimer) clearTimeout(masterStockSearchTimer);
+          if (typeof window !== 'undefined' && typeof window.__pulseSearchSpinner === 'function') {
+            window.__pulseSearchSpinner(true, 'Proses pengambilan data...');
+          }
           masterStockSearchTimer = setTimeout(() => {
             fetchMasterStockList(1);
+            if (typeof window !== 'undefined' && typeof window.__pulseSearchSpinner === 'function') {
+              window.__pulseSearchSpinner(false);
+            }
           }, 300);
         };
 

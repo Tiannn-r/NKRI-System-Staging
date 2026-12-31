@@ -30,7 +30,7 @@
                 </div>
               </div>
               <span class="text-xs font-black font-mono bg-slate-100 text-slate-800 px-2 py-0.5 rounded-lg">
-                Total: {{ stockSummary['1'] ? stockSummary['1'].total : 6000 }}
+                Total: <i v-if="isDataFetching && !stockSummary['1']" class="fa-solid fa-circle-notch fa-spin text-[10px] text-slate-500"></i><template v-else>{{ stockSummary['1'] ? stockSummary['1'].total : 6000 }}</template>
               </span>
             </div>
 
@@ -39,36 +39,32 @@
               <button type="button" @click="openStatusDrilldown('1', 'Tersedia')"
                 class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 p-1.5 rounded-xl border border-emerald-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Tersedia</span>
-                <strong class="font-mono text-xs">{{ stockSummary['1'] ? stockSummary['1'].available : 0 }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['1']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['1'] ? stockSummary['1'].available : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('1', 'Supplied')"
                 class="bg-blue-50 hover:bg-blue-100 text-blue-800 p-1.5 rounded-xl border border-blue-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Supplied</span>
-                <strong class="font-mono text-xs">{{ stockSummary['1'] ? stockSummary['1'].allocated : 0 }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['1']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['1'] ? stockSummary['1'].allocated : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('1', 'Good')"
                 class="bg-teal-50 hover:bg-teal-100 text-teal-800 p-1.5 rounded-xl border border-teal-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Good</span>
-                <strong class="font-mono text-xs">{{ stockSummary['1'] ? (stockSummary['1'].good_count || 0) : 0
-                  }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['1']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['1'] ? (stockSummary['1'].good_count || 0) : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('1', 'Hold')"
                 class="bg-amber-50 hover:bg-amber-100 text-amber-800 p-1.5 rounded-xl border border-amber-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Hold</span>
-                <strong class="font-mono text-xs">{{ stockSummary['1'] ? (stockSummary['1'].hold_count || 0) : 0
-                  }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['1']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['1'] ? (stockSummary['1'].hold_count || 0) : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('1', 'Scrap')"
                 class="bg-red-50 hover:bg-red-100 text-red-800 p-1.5 rounded-xl border border-red-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Scrap</span>
-                <strong class="font-mono text-xs">{{ stockSummary['1'] ? (stockSummary['1'].scrap_count || 0) : 0
-                  }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['1']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['1'] ? (stockSummary['1'].scrap_count || 0) : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('1', 'Decline')"
                 class="bg-rose-50 hover:bg-rose-100 text-rose-800 p-1.5 rounded-xl border border-rose-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block text-rose-700">Decline</span>
-                <strong class="font-mono text-xs text-rose-900">{{ stockSummary['1'] ? (stockSummary['1'].decline_count
-                  || 0) : 0 }}</strong>
+                <strong class="font-mono text-xs text-rose-900"><i v-if="isDataFetching && !stockSummary['1']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['1'] ? (stockSummary['1'].decline_count || 0) : 0 }}</template></strong>
               </button>
             </div>
           </div>
@@ -86,7 +82,7 @@
                 </div>
               </div>
               <span class="text-xs font-black font-mono bg-slate-100 text-slate-800 px-2 py-0.5 rounded-lg">
-                Total: {{ stockSummary['12'] ? stockSummary['12'].total : 5000 }}
+                Total: <i v-if="isDataFetching && !stockSummary['12']" class="fa-solid fa-circle-notch fa-spin text-[10px] text-slate-500"></i><template v-else>{{ stockSummary['12'] ? stockSummary['12'].total : 5000 }}</template>
               </span>
             </div>
 
@@ -95,36 +91,32 @@
               <button type="button" @click="openStatusDrilldown('12', 'Tersedia')"
                 class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 p-1.5 rounded-xl border border-emerald-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Tersedia</span>
-                <strong class="font-mono text-xs">{{ stockSummary['12'] ? stockSummary['12'].available : 0 }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['12']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['12'] ? stockSummary['12'].available : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('12', 'Supplied')"
                 class="bg-blue-50 hover:bg-blue-100 text-blue-800 p-1.5 rounded-xl border border-blue-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Supplied</span>
-                <strong class="font-mono text-xs">{{ stockSummary['12'] ? stockSummary['12'].allocated : 0 }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['12']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['12'] ? stockSummary['12'].allocated : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('12', 'Good')"
                 class="bg-teal-50 hover:bg-teal-100 text-teal-800 p-1.5 rounded-xl border border-teal-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Good</span>
-                <strong class="font-mono text-xs">{{ stockSummary['12'] ? (stockSummary['12'].good_count || 0) : 0
-                  }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['12']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['12'] ? (stockSummary['12'].good_count || 0) : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('12', 'Hold')"
                 class="bg-amber-50 hover:bg-amber-100 text-amber-800 p-1.5 rounded-xl border border-amber-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Hold</span>
-                <strong class="font-mono text-xs">{{ stockSummary['12'] ? (stockSummary['12'].hold_count || 0) : 0
-                  }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['12']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['12'] ? (stockSummary['12'].hold_count || 0) : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('12', 'Scrap')"
                 class="bg-red-50 hover:bg-red-100 text-red-800 p-1.5 rounded-xl border border-red-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Scrap</span>
-                <strong class="font-mono text-xs">{{ stockSummary['12'] ? (stockSummary['12'].scrap_count || 0) : 0
-                  }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['12']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['12'] ? (stockSummary['12'].scrap_count || 0) : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('12', 'Decline')"
                 class="bg-rose-50 hover:bg-rose-100 text-rose-800 p-1.5 rounded-xl border border-rose-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block text-rose-700">Decline</span>
-                <strong class="font-mono text-xs text-rose-900">{{ stockSummary['12'] ?
-                  (stockSummary['12'].decline_count || 0) : 0 }}</strong>
+                <strong class="font-mono text-xs text-rose-900"><i v-if="isDataFetching && !stockSummary['12']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['12'] ? (stockSummary['12'].decline_count || 0) : 0 }}</template></strong>
               </button>
             </div>
           </div>
@@ -142,7 +134,7 @@
                 </div>
               </div>
               <span class="text-xs font-black font-mono bg-slate-100 text-slate-800 px-2 py-0.5 rounded-lg">
-                Total: {{ stockSummary['15'] ? stockSummary['15'].total : 2000 }}
+                Total: <i v-if="isDataFetching && !stockSummary['15']" class="fa-solid fa-circle-notch fa-spin text-[10px] text-slate-500"></i><template v-else>{{ stockSummary['15'] ? stockSummary['15'].total : 2000 }}</template>
               </span>
             </div>
 
@@ -151,36 +143,32 @@
               <button type="button" @click="openStatusDrilldown('15', 'Tersedia')"
                 class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 p-1.5 rounded-xl border border-emerald-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Tersedia</span>
-                <strong class="font-mono text-xs">{{ stockSummary['15'] ? stockSummary['15'].available : 0 }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['15']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['15'] ? stockSummary['15'].available : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('15', 'Supplied')"
                 class="bg-blue-50 hover:bg-blue-100 text-blue-800 p-1.5 rounded-xl border border-blue-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Supplied</span>
-                <strong class="font-mono text-xs">{{ stockSummary['15'] ? stockSummary['15'].allocated : 0 }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['15']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['15'] ? stockSummary['15'].allocated : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('15', 'Good')"
                 class="bg-teal-50 hover:bg-teal-100 text-teal-800 p-1.5 rounded-xl border border-teal-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Good</span>
-                <strong class="font-mono text-xs">{{ stockSummary['15'] ? (stockSummary['15'].good_count || 0) : 0
-                  }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['15']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['15'] ? (stockSummary['15'].good_count || 0) : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('15', 'Hold')"
                 class="bg-amber-50 hover:bg-amber-100 text-amber-800 p-1.5 rounded-xl border border-amber-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Hold</span>
-                <strong class="font-mono text-xs">{{ stockSummary['15'] ? (stockSummary['15'].hold_count || 0) : 0
-                  }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['15']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['15'] ? (stockSummary['15'].hold_count || 0) : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('15', 'Scrap')"
                 class="bg-red-50 hover:bg-red-100 text-red-800 p-1.5 rounded-xl border border-red-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block">Scrap</span>
-                <strong class="font-mono text-xs">{{ stockSummary['15'] ? (stockSummary['15'].scrap_count || 0) : 0
-                  }}</strong>
+                <strong class="font-mono text-xs"><i v-if="isDataFetching && !stockSummary['15']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['15'] ? (stockSummary['15'].scrap_count || 0) : 0 }}</template></strong>
               </button>
               <button type="button" @click="openStatusDrilldown('15', 'Decline')"
                 class="bg-rose-50 hover:bg-rose-100 text-rose-800 p-1.5 rounded-xl border border-rose-200 transition text-center active:scale-95 cursor-pointer">
                 <span class="text-[9px] font-bold block text-rose-700">Decline</span>
-                <strong class="font-mono text-xs text-rose-900">{{ stockSummary['15'] ?
-                  (stockSummary['15'].decline_count || 0) : 0 }}</strong>
+                <strong class="font-mono text-xs text-rose-900"><i v-if="isDataFetching && !stockSummary['15']" class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><template v-else>{{ stockSummary['15'] ? (stockSummary['15'].decline_count || 0) : 0 }}</template></strong>
               </button>
             </div>
           </div>
@@ -351,7 +339,15 @@
                     </div>
                   </td>
                 </tr>
-                <tr v-if="masterStockList.length === 0">
+                <tr v-if="isDataFetching && masterStockList.length === 0">
+                  <td colspan="9" class="p-10 text-center text-slate-500 font-sans">
+                    <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                      <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
+                      <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-else-if="masterStockList.length === 0">
                   <td colspan="9" class="p-8 text-center text-slate-400 font-sans">Tidak ada stok yang sesuai kriteria
                     pencarian.</td>
                 </tr>

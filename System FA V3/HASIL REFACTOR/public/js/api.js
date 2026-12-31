@@ -25,57 +25,70 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  // Global non-blocking spinner controller (dipakai otomatis oleh fetchAPI & debounce search)
+  // Global instant loading overlay controller (dipakai otomatis oleh fetchAPI & debounce search)
   var _activeVisibleRequests = 0;
   var _manualSpinnerCount = 0;
-  var _spinnerDelayTimer = null;
+  var _searchDebounceActive = false;
+  var _spinnerFailsafeTimer = null;
+
+  function _notifyGlobalFetching() {
+    var busy = (_activeVisibleRequests > 0 || _manualSpinnerCount > 0 || _searchDebounceActive);
+    if (typeof window !== 'undefined') {
+      window.__activeApiRequests = _activeVisibleRequests;
+      window.__searchDebounceActive = _searchDebounceActive;
+      if (typeof window.__setGlobalFetching === 'function') {
+        window.__setGlobalFetching(busy);
+      }
+    }
+    return busy;
+  }
+
+  function _armFailsafe() {
+    if (_spinnerFailsafeTimer) clearTimeout(_spinnerFailsafeTimer);
+    _spinnerFailsafeTimer = setTimeout(function () {
+      _activeVisibleRequests = 0;
+      _manualSpinnerCount = 0;
+      _searchDebounceActive = false;
+      _hideSpinnerEl();
+      _notifyGlobalFetching();
+    }, 20000);
+  }
+
+  function _clearFailsafe() {
+    if (_spinnerFailsafeTimer) {
+      clearTimeout(_spinnerFailsafeTimer);
+      _spinnerFailsafeTimer = null;
+    }
+  }
 
   function _renderSpinner(text) {
     if (typeof document === 'undefined') return;
     var el = document.getElementById('global-api-spinner');
     var txtEl = document.getElementById('global-api-spinner-text');
-    if (!el) return;
     if (txtEl && text) txtEl.textContent = text;
-    el.style.display = 'block';
-    requestAnimationFrame(function () {
-      el.style.opacity = '1';
-    });
+    if (el) {
+      el.style.display = 'flex';
+    }
+    _armFailsafe();
   }
 
   function _hideSpinnerEl() {
+    _clearFailsafe();
     if (typeof document === 'undefined') return;
     var el = document.getElementById('global-api-spinner');
     if (!el) return;
-    el.style.opacity = '0';
-    setTimeout(function () {
-      if (_activeVisibleRequests <= 0 && _manualSpinnerCount <= 0 && el.style.opacity === '0') {
-        el.style.display = 'none';
-      }
-    }, 180);
+    el.style.display = 'none';
   }
 
-  function _beginVisibleActivity(text, delayMs) {
-    if (_spinnerDelayTimer) clearTimeout(_spinnerDelayTimer);
-    var ms = typeof delayMs === 'number' ? delayMs : 120;
-    if (ms <= 0) {
-      _renderSpinner(text || 'Proses pengambilan data...');
-    } else {
-      _spinnerDelayTimer = setTimeout(function () {
-        if (_activeVisibleRequests > 0 || _manualSpinnerCount > 0) {
-          _renderSpinner(text || 'Proses pengambilan data...');
-        }
-      }, ms);
-    }
+  function _beginVisibleActivity(text) {
+    _renderSpinner(text || 'Proses pengambilan data...');
+    _notifyGlobalFetching();
   }
 
   function _endVisibleActivity() {
-    if (_activeVisibleRequests <= 0 && _manualSpinnerCount <= 0) {
-      _activeVisibleRequests = 0;
-      _manualSpinnerCount = 0;
-      if (_spinnerDelayTimer) {
-        clearTimeout(_spinnerDelayTimer);
-        _spinnerDelayTimer = null;
-      }
+    if (_activeVisibleRequests <= 0) _activeVisibleRequests = 0;
+    if (_manualSpinnerCount <= 0) _manualSpinnerCount = 0;
+    if (!_notifyGlobalFetching()) {
       _hideSpinnerEl();
     }
   }
@@ -83,17 +96,18 @@
   if (typeof window !== 'undefined') {
     window.__showDataSpinner = function (text) {
       _manualSpinnerCount++;
-      _beginVisibleActivity(text || 'Proses pengambilan data...', 0);
+      _beginVisibleActivity(text || 'Proses pengambilan data...');
     };
     window.__hideDataSpinner = function () {
       _manualSpinnerCount = Math.max(0, _manualSpinnerCount - 1);
       _endVisibleActivity();
     };
-    window.__pulseSearchSpinner = function (active) {
-      if (active) {
-        _renderSpinner('Proses pengambilan data...');
-      } else if (_activeVisibleRequests <= 0 && _manualSpinnerCount <= 0) {
-        _hideSpinnerEl();
+    window.__pulseSearchSpinner = function (active, text) {
+      _searchDebounceActive = Boolean(active);
+      if (_searchDebounceActive) {
+        _beginVisibleActivity(text || 'Proses pengambilan data...');
+      } else {
+        _endVisibleActivity();
       }
     };
   }
@@ -157,10 +171,10 @@
         cleanPath.includes('/badge-counts') ||
         cleanPath.includes('/check-unique') ||
         cleanPath.includes('/notifications');
-      var isTrackedSpinner = !isSilent && retryCount === 0;
+      var isTrackedSpinner = !isSilent;
       if (isTrackedSpinner) {
         _activeVisibleRequests++;
-        _beginVisibleActivity(method === 'GET' ? 'Proses pengambilan data...' : 'Memproses data...', 120);
+        _beginVisibleActivity(method === 'GET' ? 'Proses pengambilan data...' : 'Memproses data...');
       }
 
       var res;

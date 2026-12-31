@@ -239,7 +239,14 @@
 
           <!-- VIEW MODE 1: GROUPED BY NO WH/ASSY/0001 (USER'S PRIMARY REQUIREMENT) -->
           <div v-if="productionViewMode === 'grouped'" class="space-y-4">
-            <div v-if="filteredGroupedAssemblyResults.length === 0"
+            <div v-if="isDataFetching && filteredGroupedAssemblyResults.length === 0"
+              class="p-12 text-center text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+              <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-white border border-slate-200 shadow-xs">
+                <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
+                <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
+              </div>
+            </div>
+            <div v-else-if="filteredGroupedAssemblyResults.length === 0"
               class="p-12 text-center text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
               <i class="fa-solid fa-boxes-packing text-4xl mb-2 block"></i>
               <span>Tidak ada data hasil perakitan yang sesuai dengan kriteria pencarian</span>
@@ -409,7 +416,15 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                  <tr v-if="flatFilteredAssemblyResults.length === 0">
+                  <tr v-if="isDataFetching && flatFilteredAssemblyResults.length === 0">
+                    <td colspan="10" class="py-10 text-center text-slate-500 font-bold">
+                      <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                        <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
+                        <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr v-else-if="flatFilteredAssemblyResults.length === 0">
                     <td colspan="10" class="py-8 text-center text-slate-400 font-bold">
                       Tidak ada data unit rakitan yang sesuai dengan filter.
                     </td>
@@ -535,7 +550,14 @@
 
           <!-- VIEW MODE 3: CARD VIEW (OPSI) -->
           <div v-else-if="productionViewMode === 'cards'" class="space-y-4">
-            <div v-if="flatFilteredAssemblyResults.length === 0"
+            <div v-if="isDataFetching && flatFilteredAssemblyResults.length === 0"
+              class="p-12 text-center text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+              <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-white border border-slate-200 shadow-xs">
+                <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
+                <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
+              </div>
+            </div>
+            <div v-else-if="flatFilteredAssemblyResults.length === 0"
               class="p-12 text-center text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
               <i class="fa-solid fa-boxes-packing text-4xl mb-2 block"></i>
               <span>Tidak ada data unit rakitan yang sesuai dengan filter</span>

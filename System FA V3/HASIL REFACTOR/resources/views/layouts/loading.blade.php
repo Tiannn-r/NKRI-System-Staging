@@ -40,14 +40,14 @@
     </div>
   </div>
 
-  <!-- GLOBAL NON-BLOCKING LOADING INDICATOR (API & DEBOUNCE FEEDBACK) -->
+  <!-- GLOBAL NON-BLOCKING LOADING OVERLAY (INSTANT API & DEBOUNCE FEEDBACK) -->
   <div id="global-api-spinner" aria-live="polite" role="status"
-    style="display: none; opacity: 0; transition: opacity 0.18s ease;"
-    class="fixed top-5 left-1/2 -translate-x-1/2 z-[99990] pointer-events-none select-none no-print">
+    style="display: none;"
+    class="fixed inset-0 z-[99995] bg-slate-900/20 backdrop-blur-[1px] items-center justify-center pointer-events-none select-none no-print">
     <div
-      class="flex items-center gap-2.5 bg-slate-900/95 backdrop-blur-md text-white px-4 py-2.5 rounded-full shadow-2xl border border-slate-700/80">
-      <i class="fa-solid fa-circle-notch fa-spin text-red-400 text-sm"></i>
-      <span id="global-api-spinner-text" class="text-xs font-bold tracking-wide whitespace-nowrap">
+      class="flex flex-col items-center gap-3 bg-white text-slate-900 px-7 py-5 rounded-2xl shadow-2xl border border-slate-200 min-w-[230px]">
+      <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-3xl"></i>
+      <span id="global-api-spinner-text" class="text-xs sm:text-sm font-extrabold tracking-wide text-slate-800 whitespace-nowrap">
         Proses pengambilan data...
       </span>
     </div>

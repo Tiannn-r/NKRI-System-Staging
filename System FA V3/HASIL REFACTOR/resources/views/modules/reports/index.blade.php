@@ -211,7 +211,15 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 font-sans text-xs">
-                <tr v-if="currentReportDocSummaryList.length === 0">
+                <tr v-if="isDataFetching && currentReportDocSummaryList.length === 0">
+                  <td colspan="7" class="p-10 text-center text-slate-500">
+                    <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                      <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
+                      <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-else-if="currentReportDocSummaryList.length === 0">
                   <td colspan="7" class="p-8 text-center text-slate-400">
                     <i class="fa-solid fa-folder-open text-3xl mb-2 block text-slate-300"></i>
                     <span>Tidak ada data dokumen yang sesuai dengan filter saat ini.</span>
@@ -368,7 +376,15 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
-                <tr v-if="filteredWOReport.length === 0">
+                <tr v-if="isDataFetching && filteredWOReport.length === 0">
+                  <td colspan="10" class="p-10 text-center text-slate-500 font-sans">
+                    <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                      <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
+                      <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-else-if="filteredWOReport.length === 0">
                   <td colspan="10" class="p-8 text-center text-slate-400 font-sans">
                     <i class="fa-solid fa-inbox text-2xl mb-1 block text-slate-300"></i>
                     <span>Tidak ada data riwayat Work Order yang sesuai filter.</span>
@@ -545,7 +561,15 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
-                <tr v-if="filteredAssemblyReport.length === 0">
+                <tr v-if="isDataFetching && filteredAssemblyReport.length === 0">
+                  <td colspan="10" class="p-10 text-center text-slate-500 font-sans">
+                    <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                      <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
+                      <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-else-if="filteredAssemblyReport.length === 0">
                   <td colspan="10" class="p-8 text-center text-slate-400 font-sans">
                     <i class="fa-solid fa-inbox text-2xl mb-1 block text-slate-300"></i>
                     <span>Tidak ada data hasil perakitan yang sesuai dengan filter.</span>
@@ -693,7 +717,15 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
-                <tr v-if="filteredAssyTestReport.length === 0">
+                <tr v-if="isDataFetching && filteredAssyTestReport.length === 0">
+                  <td colspan="8" class="p-10 text-center text-slate-500 font-sans">
+                    <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                      <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
+                      <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-else-if="filteredAssyTestReport.length === 0">
                   <td colspan="8" class="p-8 text-center text-slate-400 font-sans">
                     <i class="fa-solid fa-inbox text-2xl mb-1 block text-slate-300"></i>
                     <span>Tidak ada data Uji Fungsional 1 yang sesuai dengan filter.</span>
@@ -862,7 +894,15 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
-                <tr v-if="filteredQCTestReport.length === 0">
+                <tr v-if="isDataFetching && filteredQCTestReport.length === 0">
+                  <td colspan="8" class="p-10 text-center text-slate-500 font-sans">
+                    <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                      <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
+                      <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-else-if="filteredQCTestReport.length === 0">
                   <td colspan="8" class="p-8 text-center text-slate-400 font-sans">
                     <i class="fa-solid fa-inbox text-2xl mb-1 block text-slate-300"></i>
                     <span>Tidak ada data Uji Mutu QC yang sesuai dengan filter.</span>
@@ -1031,7 +1071,15 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
-                <tr v-if="filteredWarehouseReport.length === 0">
+                <tr v-if="isDataFetching && filteredWarehouseReport.length === 0">
+                  <td colspan="8" class="p-10 text-center text-slate-500 font-sans">
+                    <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                      <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
+                      <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-else-if="filteredWarehouseReport.length === 0">
                   <td colspan="8" class="p-8 text-center text-slate-400 font-sans">
                     <i class="fa-solid fa-inbox text-2xl mb-1 block text-slate-300"></i>
                     <span>Tidak ada data Penerimaan Gudang yang sesuai dengan filter.</span>

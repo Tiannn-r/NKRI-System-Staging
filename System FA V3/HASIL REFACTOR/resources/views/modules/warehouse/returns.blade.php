@@ -178,7 +178,15 @@
                 </tr>
 
                 <!-- Empty State -->
-                <tr v-if="filteredReturnsList.length === 0">
+                <tr v-if="isDataFetching && filteredReturnsList.length === 0">
+                  <td colspan="7" class="py-12 text-center text-slate-500">
+                    <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                      <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
+                      <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-else-if="filteredReturnsList.length === 0">
                   <td colspan="7" class="py-12 text-center text-slate-500">
                     <div class="flex flex-col items-center justify-center space-y-2">
                       <div

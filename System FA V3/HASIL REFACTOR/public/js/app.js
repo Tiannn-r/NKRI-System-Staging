@@ -1086,6 +1086,13 @@
         };
 
         const toast = ref({ show: false, title: '', message: '', type: 'success' });
+        const isDataFetching = ref(false);
+        if (typeof window !== 'undefined') {
+          window.__setGlobalFetching = (val) => {
+            isDataFetching.value = Boolean(val);
+          };
+          isDataFetching.value = Boolean((window.__activeApiRequests || 0) > 0 || window.__searchDebounceActive);
+        }
         const triggerToast = (title, message, type = 'success') => {
           toast.value = { show: true, title, message, type };
           setTimeout(() => { toast.value.show = false; }, 3500);
@@ -2518,6 +2525,9 @@
             clearInterval(globalBadgePollTimer);
             globalBadgePollTimer = null;
           }
+          if (typeof window !== 'undefined') {
+            window.__setGlobalFetching = null;
+          }
         });
 
         // Formatting & Badge Helpers
@@ -3765,7 +3775,7 @@
           confirmAdminUnsavedNavigation, cancelAdminUnsavedNavigation,
 
           // Global Alerts & Modals
-          toast, triggerToast, showToast, confirmModalState, showConfirmCard, showPromptCard,
+          toast, isDataFetching, triggerToast, showToast, confirmModalState, showConfirmCard, showPromptCard,
           handleConfirmCard, safeCloseModal, showDetailModal, activeDetailSlot,
           showDetailChecklistFull, getFailedChecklistItems, openDetailModal,
 
