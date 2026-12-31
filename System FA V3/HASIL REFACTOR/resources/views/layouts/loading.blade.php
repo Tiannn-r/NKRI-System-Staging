@@ -40,6 +40,19 @@
     </div>
   </div>
 
+  <!-- GLOBAL NON-BLOCKING LOADING INDICATOR (API & DEBOUNCE FEEDBACK) -->
+  <div id="global-api-spinner" aria-live="polite" role="status"
+    style="display: none; opacity: 0; transition: opacity 0.18s ease;"
+    class="fixed top-5 left-1/2 -translate-x-1/2 z-[99990] pointer-events-none select-none no-print">
+    <div
+      class="flex items-center gap-2.5 bg-slate-900/95 backdrop-blur-md text-white px-4 py-2.5 rounded-full shadow-2xl border border-slate-700/80">
+      <i class="fa-solid fa-circle-notch fa-spin text-red-400 text-sm"></i>
+      <span id="global-api-spinner-text" class="text-xs font-bold tracking-wide whitespace-nowrap">
+        Proses pengambilan data...
+      </span>
+    </div>
+  </div>
+
   <script>
       // Failsafe: Pastikan loading screen tidak macet selamanya jika terjadi error jaringan atau skrip
       (function () {

@@ -217,13 +217,13 @@
                     <span>Tidak ada data dokumen yang sesuai dengan filter saat ini.</span>
                   </td>
                 </tr>
-                <tr v-for="(doc, idx) in currentReportDocSummaryList" :key="doc.doc_code || idx"
+                <tr v-for="(doc, idx) in pagedReportDocSummaryList" :key="doc.doc_code || idx"
                   @click="openReportDocDetail(doc)"
                   class="hover:bg-red-50/50 cursor-pointer transition select-none group"
                   title="Klik baris untuk membuka rincian unit dokumen ini">
                   <td
                     class="p-2.5 sm:p-3 text-center font-bold text-slate-400 group-hover:text-red-600 transition font-mono">
-                    <span class="group-hover:hidden">{{ idx + 1 }}</span>
+                    <span class="group-hover:hidden">{{ idx + 1 + (reportDocPage - 1) * reportDocPageSize }}</span>
                     <i class="fa-solid fa-eye hidden group-hover:inline-block text-xs text-red-600"></i>
                   </td>
                   <td class="p-2.5 sm:p-3 font-mono">
@@ -276,6 +276,36 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+          <!-- Pagination: Mode Per Dokumen (Ringkasan) -->
+          <div v-if="reportViewMode === 'document' && (currentReportDocSummaryList || []).length > 0"
+            class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 border border-slate-200 rounded-xl bg-slate-50/50 select-none no-print mt-2 mb-4">
+            <div class="flex items-center gap-3 text-[11px] text-slate-500 font-semibold">
+              <span>Hal <strong class="text-slate-700">{{ reportDocPage }}</strong> / {{ totalPgReportDoc }}
+                <span class="text-slate-400 ml-1">({{ (currentReportDocSummaryList || []).length }} dokumen)</span>
+              </span>
+              <select v-model.number="reportDocPageSize"
+                class="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-700 focus:outline-none focus:border-red-500">
+                <option :value="20">20 / hal</option>
+                <option :value="50">50 / hal</option>
+                <option :value="100">100 / hal</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" @click="reportDocPage = 1" :disabled="reportDocPage <= 1"
+                class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed text-slate-600 text-[10px]"><i
+                  class="fa-solid fa-angles-left"></i></button>
+              <button type="button" @click="reportDocPage--" :disabled="reportDocPage <= 1"
+                class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed text-slate-600 text-[10px]"><i
+                  class="fa-solid fa-angle-left"></i></button>
+              <span class="text-[11px] font-black text-slate-800 px-1.5">{{ reportDocPage }}</span>
+              <button type="button" @click="reportDocPage++" :disabled="reportDocPage >= totalPgReportDoc"
+                class="w-7 h-7 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-30 flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed text-white text-[10px]"><i
+                  class="fa-solid fa-angle-right"></i></button>
+              <button type="button" @click="reportDocPage = totalPgReportDoc" :disabled="reportDocPage >= totalPgReportDoc"
+                class="w-7 h-7 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-30 flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed text-white text-[10px]"><i
+                  class="fa-solid fa-angles-right"></i></button>
+            </div>
           </div>
 
           <!-- ================= SUB-TAB 1: DOKUMEN WO ================= -->

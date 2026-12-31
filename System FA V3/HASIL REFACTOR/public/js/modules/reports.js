@@ -148,10 +148,13 @@
         if (reportSearchTimers[tabKey]) clearTimeout(reportSearchTimers[tabKey]);
         if (!val) {
           debouncedReportSearchQueries[tabKey] = '';
+          window.__pulseSearchSpinner?.(false);
           return;
         }
+        window.__pulseSearchSpinner?.(true);
         reportSearchTimers[tabKey] = setTimeout(() => {
           debouncedReportSearchQueries[tabKey] = val;
+          window.__pulseSearchSpinner?.(false);
         }, 200);
       });
     });
@@ -1361,6 +1364,23 @@
     // ===================================================================
     // 6. PAGINATION COMPUTED
     // ===================================================================
+    const reportDocPage = ref(1);
+    const reportDocPageSize = ref(20);
+    const totalPgReportDoc = computed(() => Math.max(1, Math.ceil((currentReportDocSummaryList.value || []).length / (reportDocPageSize.value || 20))));
+    const pagedReportDocSummaryList = computed(() => {
+      const size = reportDocPageSize.value || 20;
+      const page = Math.min(Math.max(1, reportDocPage.value || 1), totalPgReportDoc.value);
+      return (currentReportDocSummaryList.value || []).slice((page - 1) * size, page * size);
+    });
+    watch([reportSubTab, reportDocPageSize, () => (currentReportDocSummaryList.value || []).length], () => {
+      if (reportDocPage.value > totalPgReportDoc.value || reportDocPage.value < 1) {
+        reportDocPage.value = 1;
+      }
+    });
+    watch(reportSubTab, () => {
+      reportDocPage.value = 1;
+    });
+
     const pagedWOReport = computed(() => {
       const s = pgState.woReport || { page: 1, size: 20 };
       return (filteredWOReport.value || []).slice((s.page - 1) * s.size, s.page * s.size);
@@ -1804,6 +1824,10 @@
       currentReportDocOptions,
       reportPipelineSummary,
       currentReportDocSummaryList,
+      reportDocPage,
+      reportDocPageSize,
+      totalPgReportDoc,
+      pagedReportDocSummaryList,
       setReportViewMode,
       openReportDocDetail,
       openWOUnitDetail,

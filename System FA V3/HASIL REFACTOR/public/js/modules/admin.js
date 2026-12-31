@@ -2359,10 +2359,13 @@
           if (auditSearchTimer) clearTimeout(auditSearchTimer);
           if (!val) {
             debouncedAuditSearch.value = '';
+            window.__pulseSearchSpinner?.(false);
             return;
           }
+          window.__pulseSearchSpinner?.(true);
           auditSearchTimer = setTimeout(() => {
             debouncedAuditSearch.value = val;
+            window.__pulseSearchSpinner?.(false);
           }, 200);
         });
 
@@ -2843,10 +2846,13 @@
           drillScrollTop.value = 0;
           if (!val) {
             debouncedDrillSearch.value = '';
+            window.__pulseSearchSpinner?.(false);
             return;
           }
+          window.__pulseSearchSpinner?.(true);
           drillFilterDebounceTimer = setTimeout(() => {
             debouncedDrillSearch.value = val;
+            window.__pulseSearchSpinner?.(false);
           }, 200);
         });
 

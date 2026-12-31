@@ -25,6 +25,79 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  // Global non-blocking spinner controller (dipakai otomatis oleh fetchAPI & debounce search)
+  var _activeVisibleRequests = 0;
+  var _manualSpinnerCount = 0;
+  var _spinnerDelayTimer = null;
+
+  function _renderSpinner(text) {
+    if (typeof document === 'undefined') return;
+    var el = document.getElementById('global-api-spinner');
+    var txtEl = document.getElementById('global-api-spinner-text');
+    if (!el) return;
+    if (txtEl && text) txtEl.textContent = text;
+    el.style.display = 'block';
+    requestAnimationFrame(function () {
+      el.style.opacity = '1';
+    });
+  }
+
+  function _hideSpinnerEl() {
+    if (typeof document === 'undefined') return;
+    var el = document.getElementById('global-api-spinner');
+    if (!el) return;
+    el.style.opacity = '0';
+    setTimeout(function () {
+      if (_activeVisibleRequests <= 0 && _manualSpinnerCount <= 0 && el.style.opacity === '0') {
+        el.style.display = 'none';
+      }
+    }, 180);
+  }
+
+  function _beginVisibleActivity(text, delayMs) {
+    if (_spinnerDelayTimer) clearTimeout(_spinnerDelayTimer);
+    var ms = typeof delayMs === 'number' ? delayMs : 120;
+    if (ms <= 0) {
+      _renderSpinner(text || 'Proses pengambilan data...');
+    } else {
+      _spinnerDelayTimer = setTimeout(function () {
+        if (_activeVisibleRequests > 0 || _manualSpinnerCount > 0) {
+          _renderSpinner(text || 'Proses pengambilan data...');
+        }
+      }, ms);
+    }
+  }
+
+  function _endVisibleActivity() {
+    if (_activeVisibleRequests <= 0 && _manualSpinnerCount <= 0) {
+      _activeVisibleRequests = 0;
+      _manualSpinnerCount = 0;
+      if (_spinnerDelayTimer) {
+        clearTimeout(_spinnerDelayTimer);
+        _spinnerDelayTimer = null;
+      }
+      _hideSpinnerEl();
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.__showDataSpinner = function (text) {
+      _manualSpinnerCount++;
+      _beginVisibleActivity(text || 'Proses pengambilan data...', 0);
+    };
+    window.__hideDataSpinner = function () {
+      _manualSpinnerCount = Math.max(0, _manualSpinnerCount - 1);
+      _endVisibleActivity();
+    };
+    window.__pulseSearchSpinner = function (active) {
+      if (active) {
+        _renderSpinner('Proses pengambilan data...');
+      } else if (_activeVisibleRequests <= 0 && _manualSpinnerCount <= 0) {
+        _hideSpinnerEl();
+      }
+    };
+  }
+
   var ApiClient = {
     /**
      * Dapatkan modul bisnis berdasarkan URL endpoint
@@ -80,10 +153,24 @@
         actionLabel = method + ' ' + url;
       }
 
+      var isSilent = Boolean(options.silent) ||
+        cleanPath.includes('/badge-counts') ||
+        cleanPath.includes('/check-unique') ||
+        cleanPath.includes('/notifications');
+      var isTrackedSpinner = !isSilent && retryCount === 0;
+      if (isTrackedSpinner) {
+        _activeVisibleRequests++;
+        _beginVisibleActivity(method === 'GET' ? 'Proses pengambilan data...' : 'Memproses data...', 120);
+      }
+
       var res;
       try {
         res = await fetch(url, options);
       } catch (networkErr) {
+        if (isTrackedSpinner) {
+          _activeVisibleRequests = Math.max(0, _activeVisibleRequests - 1);
+          _endVisibleActivity();
+        }
         // Auto-retry untuk GET request jika terjadi transient network glitch
         if (retryCount < 1 && method === 'GET') {
           await new Promise(function (r) { setTimeout(r, 600); });
@@ -95,6 +182,8 @@
         }
         throw new Error('Gagal terhubung ke server backend. Pastikan server aktif dan koneksi stabil.');
       }
+
+      try {
 
       // 401: Sesi login berakhir
       if (res.status === 401) {
@@ -169,6 +258,12 @@
           throw new Error('Kesalahan Server (' + res.status + '): Format data tidak dapat dibaca.');
         }
         throw new Error('Gagal memproses data server: Format JSON tidak valid.');
+      }
+      } finally {
+        if (isTrackedSpinner) {
+          _activeVisibleRequests = Math.max(0, _activeVisibleRequests - 1);
+          _endVisibleActivity();
+        }
       }
     },
 
