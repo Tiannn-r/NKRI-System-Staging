@@ -326,7 +326,7 @@
     // ===================================================================
     // 4. DATA LOADING & AUTO-POLLING
     // ===================================================================
-    const loadTrays = async () => {
+    const loadTrays = async (isSilent = false) => {
       try {
         let url = '/assembly/trays';
         const rawFilter = String(selectedOperatorFilter.value || '').trim();
@@ -334,7 +334,7 @@
         if (!isAllOp && (userRole.value === 'gudang' || userRole.value === 'admin' || userRole.value === 'Super Admin' || String(userRole.value || '').toLowerCase().includes('admin'))) {
           url += `?operator=${encodeURIComponent(rawFilter)}`;
         }
-        const json = await fetchAPI(url);
+        const json = await fetchAPI(url, isSilent ? { silent: true } : {});
         if (json.ok) {
           const items = json.data || [];
           items.sort((a, b) => (a.tray_code || '').localeCompare(b.tray_code || '', undefined, { numeric: true, sensitivity: 'base' }));
@@ -350,7 +350,7 @@
               } else if (!selectedTrayCode.value || !list.some(t => t.tray_code === selectedTrayCode.value)) {
                 selectedTrayCode.value = list[0].tray_code;
               }
-              await loadAssemblyTray();
+              await loadAssemblyTray(isSilent);
             } else {
               selectedTrayCode.value = '';
               currentTray.value = null;
@@ -364,12 +364,12 @@
       }
     };
 
-    const loadAssemblyTray = async () => {
+    const loadAssemblyTray = async (isSilent = false) => {
       if (!selectedTrayCode.value) return;
       localStorage.setItem('selectedTrayCode', selectedTrayCode.value);
       loadSavedProgress(selectedTrayCode.value);
       try {
-        const json = await fetchAPI(`/assembly/tray?code=${encodeURIComponent(selectedTrayCode.value)}`);
+        const json = await fetchAPI(`/assembly/tray?code=${encodeURIComponent(selectedTrayCode.value)}`, isSilent ? { silent: true } : {});
         if (json.ok) {
           currentTray.value = json.data.tray;
           currentTrayParts.value = json.data.parts;
@@ -448,7 +448,7 @@
         if (canPoll && !isAssemblyPollingInFlight) {
           isAssemblyPollingInFlight = true;
           try {
-            const json = await fetchAPI(`/assembly/tray?code=${encodeURIComponent(selectedTrayCode.value)}`);
+            const json = await fetchAPI(`/assembly/tray?code=${encodeURIComponent(selectedTrayCode.value)}`, { silent: true });
             if (json && json.ok && json.data) {
               currentTray.value = json.data.tray;
               currentTrayParts.value = json.data.parts;

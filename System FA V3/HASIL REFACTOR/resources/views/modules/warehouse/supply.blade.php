@@ -87,7 +87,9 @@
                         :class="gudangColStage > 1 ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold' : (getInputWarning(idx, 'p1') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100')"
                         placeholder="P9 Part 1" autocomplete="off"
                         class="w-full border rounded-lg pl-2.5 pr-7 py-2 text-xs focus:outline-none font-mono min-h-[36px]">
-                      <i v-if="isPartLookupLoading(idx, 'p1')" class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                      <span v-if="isPartLookupLoading(idx, 'p1')" class="absolute right-2.5 inset-y-0 flex items-center pointer-events-none">
+                        <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs"></i>
+                      </span>
                     </div>
                     <div
                       v-if="inputDropdown.isOpen && inputDropdown.idx === idx && inputDropdown.field === 'p1' && inputDropdown.list.length"
@@ -120,7 +122,9 @@
                         :class="gudangColStage > 2 ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold' : (getInputWarning(idx, 'p12') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100')"
                         placeholder="P9 Part 12" autocomplete="off"
                         class="w-full border rounded-lg pl-2.5 pr-7 py-2 text-xs focus:outline-none font-mono min-h-[36px]">
-                      <i v-if="isPartLookupLoading(idx, 'p12')" class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                      <span v-if="isPartLookupLoading(idx, 'p12')" class="absolute right-2.5 inset-y-0 flex items-center pointer-events-none">
+                        <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs"></i>
+                      </span>
                     </div>
                     <div
                       v-if="inputDropdown.isOpen && inputDropdown.idx === idx && inputDropdown.field === 'p12' && inputDropdown.list.length"
@@ -153,7 +157,9 @@
                         :class="getInputWarning(idx, 'p15') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100'"
                         placeholder="P9 Part 15" autocomplete="off"
                         class="w-full border rounded-lg pl-2.5 pr-7 py-2 text-xs focus:outline-none font-mono min-h-[36px]">
-                      <i v-if="isPartLookupLoading(idx, 'p15')" class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                      <span v-if="isPartLookupLoading(idx, 'p15')" class="absolute right-2.5 inset-y-0 flex items-center pointer-events-none">
+                        <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs"></i>
+                      </span>
                     </div>
                     <div
                       v-if="inputDropdown.isOpen && inputDropdown.idx === idx && inputDropdown.field === 'p15' && inputDropdown.list.length"
@@ -215,7 +221,9 @@
                     :class="gudangColStage > 1 ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold' : (getInputWarning(idx, 'p1') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100')"
                     placeholder="P9 Part 1" autocomplete="off"
                     class="w-full border rounded-lg pl-3 pr-8 py-2.5 text-xs focus:outline-none font-mono min-h-[40px]">
-                  <i v-if="isPartLookupLoading(idx, 'p1')" class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                  <span v-if="isPartLookupLoading(idx, 'p1')" class="absolute right-3 inset-y-0 flex items-center pointer-events-none">
+                    <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs"></i>
+                  </span>
                 </div>
                 <div
                   v-if="inputDropdown.isOpen && inputDropdown.idx === idx && inputDropdown.field === 'p1' && inputDropdown.list.length"
@@ -249,7 +257,9 @@
                     :class="gudangColStage > 2 ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold' : (getInputWarning(idx, 'p12') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100')"
                     placeholder="P9 Part 12" autocomplete="off"
                     class="w-full border rounded-lg pl-3 pr-8 py-2.5 text-xs focus:outline-none font-mono min-h-[40px]">
-                  <i v-if="isPartLookupLoading(idx, 'p12')" class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                  <span v-if="isPartLookupLoading(idx, 'p12')" class="absolute right-3 inset-y-0 flex items-center pointer-events-none">
+                    <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs"></i>
+                  </span>
                 </div>
                 <div
                   v-if="inputDropdown.isOpen && inputDropdown.idx === idx && inputDropdown.field === 'p12' && inputDropdown.list.length"
@@ -282,7 +292,9 @@
                     :class="getInputWarning(idx, 'p15') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100'"
                     placeholder="P9 Part 15" autocomplete="off"
                     class="w-full border rounded-lg pl-3 pr-8 py-2.5 text-xs focus:outline-none font-mono font-bold min-h-[40px]">
-                  <i v-if="isPartLookupLoading(idx, 'p15')" class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                  <span v-if="isPartLookupLoading(idx, 'p15')" class="absolute right-3 inset-y-0 flex items-center pointer-events-none">
+                    <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs"></i>
+                  </span>
                 </div>
                 <div
                   v-if="inputDropdown.isOpen && inputDropdown.idx === idx && inputDropdown.field === 'p15' && inputDropdown.list.length"

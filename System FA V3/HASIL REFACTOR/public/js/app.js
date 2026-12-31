@@ -3427,11 +3427,11 @@
               // T-06: Jangan duplikasi poll /api/assembly/tray saat di tab assembly (sudah ditangani assemblyPollTimer 5s)
               if (currentTab.value === 'assy_testing' && selectedTrayCode.value) {
                 if (!document.activeElement || (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA')) {
-                  loadAssemblyTray();
+                  loadAssemblyTray(true);
                 }
               }
               if (currentTab.value === 'warehouse' || currentTab.value === 'traveler') {
-                loadTrays();
+                loadTrays(true);
               }
             }
           }, 15000);
