@@ -1222,13 +1222,23 @@
             ? logger.getActionLabel(method, cleanPath)
             : (method + ' ' + cleanPath);
 
+          const isSilent = Boolean(options.silent) ||
+            cleanPath.includes('/badge-counts') ||
+            cleanPath.includes('/check-unique') ||
+            cleanPath.includes('/notifications');
+          const isTrackedSpinner = !isSilent && typeof window !== 'undefined' && typeof window.__beginApiSpinner === 'function';
+          if (isTrackedSpinner) {
+            window.__beginApiSpinner(method === 'GET' ? 'Proses pengambilan data...' : 'Memproses data...');
+          }
+
+          try {
           let res;
           try {
             res = await fetch('/api' + cleanPath, options);
           } catch (networkErr) {
             if (retryCount < 1 && (!options.method || options.method === 'GET')) {
               await new Promise(r => setTimeout(r, 600));
-              return fetchAPI(path, options, retryCount + 1);
+              return await fetchAPI(path, options, retryCount + 1);
             }
             console.error('Fetch network error:', networkErr);
             throw new Error('Gagal terhubung ke server backend. Pastikan server aktif dan koneksi stabil.');
@@ -1242,7 +1252,7 @@
           // If Ngrok / reverse proxy returned 502/503 momentarily, retry once automatically
           if ((res.status === 502 || res.status === 503 || res.status === 504) && retryCount < 1 && (!options.method || options.method === 'GET')) {
             await new Promise(r => setTimeout(r, 800));
-            return fetchAPI(path, options, retryCount + 1);
+            return await fetchAPI(path, options, retryCount + 1);
           }
 
           const contentType = res.headers.get('content-type') || '';
@@ -1292,6 +1302,11 @@
               throw new Error(`Kesalahan Server (${res.status}): Format data respon tidak dapat dibaca.`);
             }
             throw new Error('Gagal memproses data server: Format JSON dari server tidak valid.');
+          }
+          } finally {
+            if (isTrackedSpinner) {
+              window.__endApiSpinner();
+            }
           }
         };
 

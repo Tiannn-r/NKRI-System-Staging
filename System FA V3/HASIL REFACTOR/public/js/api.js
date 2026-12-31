@@ -94,6 +94,14 @@
   }
 
   if (typeof window !== 'undefined') {
+    window.__beginApiSpinner = function (text) {
+      _activeVisibleRequests++;
+      _beginVisibleActivity(text || 'Proses pengambilan data...');
+    };
+    window.__endApiSpinner = function () {
+      _activeVisibleRequests = Math.max(0, _activeVisibleRequests - 1);
+      _endVisibleActivity();
+    };
     window.__showDataSpinner = function (text) {
       _manualSpinnerCount++;
       _beginVisibleActivity(text || 'Proses pengambilan data...');
