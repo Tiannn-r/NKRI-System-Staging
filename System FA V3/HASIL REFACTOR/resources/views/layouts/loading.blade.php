@@ -43,11 +43,10 @@
   <!-- GLOBAL FULL-SCREEN BLOCKING LOADING OVERLAY (INSTANT API & DEBOUNCE FEEDBACK) -->
   <div id="global-api-spinner" aria-live="polite" role="status"
     style="display: none;"
-    class="fixed inset-0 z-[100010] bg-slate-950/60 backdrop-blur-[2px] items-center justify-center cursor-wait select-none no-print">
-    <div
-      class="flex flex-col items-center gap-3.5 bg-white text-slate-900 px-8 py-6 rounded-2xl shadow-2xl border border-slate-200 min-w-[260px]">
-      <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-4xl"></i>
-      <span id="global-api-spinner-text" class="text-sm font-extrabold tracking-wide text-slate-900 whitespace-nowrap">
+    class="fixed inset-0 z-[100010] bg-slate-950/65 backdrop-blur-sm items-center justify-center cursor-wait select-none no-print">
+    <div class="flex flex-col items-center gap-3.5">
+      <i class="fa-solid fa-circle-notch fa-spin text-red-500 text-5xl drop-shadow-lg"></i>
+      <span id="global-api-spinner-text" class="text-sm font-bold tracking-wide text-white drop-shadow whitespace-nowrap">
         Proses pengambilan data...
       </span>
     </div>
