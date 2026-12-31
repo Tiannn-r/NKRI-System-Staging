@@ -80,12 +80,15 @@
                       <i class="fa-solid fa-triangle-exclamation mr-1 flex-shrink-0"></i> {{ getInputWarning(idx, 'p1')
                       }}
                     </div>
-                    <input type="text" v-model="row.p1" :id="'g-p1-' + idx" @focus="onInputFocus(idx, 'p1')"
-                      @input="onInputP1(idx)" @keydown="handleGudangKeyDown($event, idx, 'p1')"
-                      @blur="onInputBlur(idx, 'p1')" :disabled="gudangColStage !== 1"
-                      :class="gudangColStage > 1 ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold' : (getInputWarning(idx, 'p1') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100')"
-                      placeholder="P9 Part 1" autocomplete="off"
-                      class="w-full border rounded-lg px-2.5 py-2 text-xs focus:outline-none font-mono min-h-[36px]">
+                    <div class="relative">
+                      <input type="text" v-model="row.p1" :id="'g-p1-' + idx" @focus="onInputFocus(idx, 'p1')"
+                        @input="onInputP1(idx)" @keydown="handleGudangKeyDown($event, idx, 'p1')"
+                        @blur="onInputBlur(idx, 'p1')" :disabled="gudangColStage !== 1"
+                        :class="gudangColStage > 1 ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold' : (getInputWarning(idx, 'p1') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100')"
+                        placeholder="P9 Part 1" autocomplete="off"
+                        class="w-full border rounded-lg pl-2.5 pr-7 py-2 text-xs focus:outline-none font-mono min-h-[36px]">
+                      <i v-if="isPartLookupLoading(idx, 'p1')" class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
                     <div
                       v-if="inputDropdown.isOpen && inputDropdown.idx === idx && inputDropdown.field === 'p1' && inputDropdown.list.length"
                       class="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-[99999] max-h-[220px] overflow-y-auto overscroll-contain divide-y divide-slate-100 py-1 bg-white"
@@ -110,12 +113,15 @@
                       <i class="fa-solid fa-triangle-exclamation mr-1 flex-shrink-0"></i> {{ getInputWarning(idx, 'p12')
                       }}
                     </div>
-                    <input type="text" v-model="row.p12" :id="'g-p12-sm-' + idx" @focus="onInputFocus(idx, 'p12')"
-                      @input="onInputP12(idx)" @keydown="handleGudangKeyDown($event, idx, 'p12')"
-                      @blur="onInputBlur(idx, 'p12')" :disabled="gudangColStage !== 2"
-                      :class="gudangColStage > 2 ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold' : (getInputWarning(idx, 'p12') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100')"
-                      placeholder="P9 Part 12" autocomplete="off"
-                      class="w-full border rounded-lg px-2.5 py-2 text-xs focus:outline-none font-mono min-h-[36px]">
+                    <div class="relative">
+                      <input type="text" v-model="row.p12" :id="'g-p12-sm-' + idx" @focus="onInputFocus(idx, 'p12')"
+                        @input="onInputP12(idx)" @keydown="handleGudangKeyDown($event, idx, 'p12')"
+                        @blur="onInputBlur(idx, 'p12')" :disabled="gudangColStage !== 2"
+                        :class="gudangColStage > 2 ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold' : (getInputWarning(idx, 'p12') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100')"
+                        placeholder="P9 Part 12" autocomplete="off"
+                        class="w-full border rounded-lg pl-2.5 pr-7 py-2 text-xs focus:outline-none font-mono min-h-[36px]">
+                      <i v-if="isPartLookupLoading(idx, 'p12')" class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
                     <div
                       v-if="inputDropdown.isOpen && inputDropdown.idx === idx && inputDropdown.field === 'p12' && inputDropdown.list.length"
                       class="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-[99999] max-h-[220px] overflow-y-auto overscroll-contain divide-y divide-slate-100 py-1 bg-white"
@@ -140,12 +146,15 @@
                       <i class="fa-solid fa-triangle-exclamation mr-1 flex-shrink-0"></i> {{ getInputWarning(idx, 'p15')
                       }}
                     </div>
-                    <input type="text" v-model="row.p15" :id="'g-p15-' + idx" @focus="onInputFocus(idx, 'p15')"
-                      @input="onInputP15(idx)" @keydown="handleGudangKeyDown($event, idx, 'p15')"
-                      @blur="onInputBlur(idx, 'p15')" :disabled="gudangColStage !== 3"
-                      :class="getInputWarning(idx, 'p15') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100'"
-                      placeholder="P9 Part 15" autocomplete="off"
-                      class="w-full border rounded-lg px-2.5 py-2 text-xs focus:outline-none font-mono min-h-[36px]">
+                    <div class="relative">
+                      <input type="text" v-model="row.p15" :id="'g-p15-' + idx" @focus="onInputFocus(idx, 'p15')"
+                        @input="onInputP15(idx)" @keydown="handleGudangKeyDown($event, idx, 'p15')"
+                        @blur="onInputBlur(idx, 'p15')" :disabled="gudangColStage !== 3"
+                        :class="getInputWarning(idx, 'p15') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100'"
+                        placeholder="P9 Part 15" autocomplete="off"
+                        class="w-full border rounded-lg pl-2.5 pr-7 py-2 text-xs focus:outline-none font-mono min-h-[36px]">
+                      <i v-if="isPartLookupLoading(idx, 'p15')" class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
                     <div
                       v-if="inputDropdown.isOpen && inputDropdown.idx === idx && inputDropdown.field === 'p15' && inputDropdown.list.length"
                       class="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-[99999] max-h-[220px] overflow-y-auto overscroll-contain divide-y divide-slate-100 py-1 bg-white"
@@ -198,13 +207,16 @@
                   class="text-[10px] font-bold text-red-600 mb-1 flex items-center bg-red-50 px-2 py-0.5 rounded border border-red-200">
                   <i class="fa-solid fa-triangle-exclamation mr-1 flex-shrink-0"></i> {{ getInputWarning(idx, 'p1') }}
                 </div>
-                <input type="text" inputmode="numeric" v-model="row.p1" :id="'g-p1-m-' + idx"
-                  @focus="onInputFocus(idx, 'p1')" @input="onInputP1(idx)"
-                  @keydown="handleGudangKeyDown($event, idx, 'p1')" @blur="onInputBlur(idx, 'p1')"
-                  :disabled="gudangColStage !== 1"
-                  :class="gudangColStage > 1 ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold' : (getInputWarning(idx, 'p1') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100')"
-                  placeholder="P9 Part 1" autocomplete="off"
-                  class="w-full border rounded-lg px-3 py-2.5 text-xs focus:outline-none font-mono min-h-[40px]">
+                <div class="relative">
+                  <input type="text" inputmode="numeric" v-model="row.p1" :id="'g-p1-m-' + idx"
+                    @focus="onInputFocus(idx, 'p1')" @input="onInputP1(idx)"
+                    @keydown="handleGudangKeyDown($event, idx, 'p1')" @blur="onInputBlur(idx, 'p1')"
+                    :disabled="gudangColStage !== 1"
+                    :class="gudangColStage > 1 ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold' : (getInputWarning(idx, 'p1') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100')"
+                    placeholder="P9 Part 1" autocomplete="off"
+                    class="w-full border rounded-lg pl-3 pr-8 py-2.5 text-xs focus:outline-none font-mono min-h-[40px]">
+                  <i v-if="isPartLookupLoading(idx, 'p1')" class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </div>
                 <div
                   v-if="inputDropdown.isOpen && inputDropdown.idx === idx && inputDropdown.field === 'p1' && inputDropdown.list.length"
                   class="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-[99999] max-h-[220px] overflow-y-auto overscroll-contain divide-y divide-slate-100 py-1 bg-white"
@@ -229,13 +241,16 @@
                   class="text-[10px] font-bold text-red-600 mb-1 flex items-center bg-red-50 px-2 py-0.5 rounded border border-red-200">
                   <i class="fa-solid fa-triangle-exclamation mr-1 flex-shrink-0"></i> {{ getInputWarning(idx, 'p12') }}
                 </div>
-                <input type="text" inputmode="numeric" v-model="row.p12" :id="'g-p12-m-' + idx"
-                  @focus="onInputFocus(idx, 'p12')" @input="onInputP12(idx)"
-                  @keydown="handleGudangKeyDown($event, idx, 'p12')" @blur="onInputBlur(idx, 'p12')"
-                  :disabled="gudangColStage !== 2"
-                  :class="gudangColStage > 2 ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold' : (getInputWarning(idx, 'p12') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100')"
-                  placeholder="P9 Part 12" autocomplete="off"
-                  class="w-full border rounded-lg px-3 py-2.5 text-xs focus:outline-none font-mono min-h-[40px]">
+                <div class="relative">
+                  <input type="text" inputmode="numeric" v-model="row.p12" :id="'g-p12-m-' + idx"
+                    @focus="onInputFocus(idx, 'p12')" @input="onInputP12(idx)"
+                    @keydown="handleGudangKeyDown($event, idx, 'p12')" @blur="onInputBlur(idx, 'p12')"
+                    :disabled="gudangColStage !== 2"
+                    :class="gudangColStage > 2 ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold' : (getInputWarning(idx, 'p12') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100')"
+                    placeholder="P9 Part 12" autocomplete="off"
+                    class="w-full border rounded-lg pl-3 pr-8 py-2.5 text-xs focus:outline-none font-mono min-h-[40px]">
+                  <i v-if="isPartLookupLoading(idx, 'p12')" class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </div>
                 <div
                   v-if="inputDropdown.isOpen && inputDropdown.idx === idx && inputDropdown.field === 'p12' && inputDropdown.list.length"
                   class="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-[99999] max-h-[220px] overflow-y-auto overscroll-contain divide-y divide-slate-100 py-1 bg-white"
@@ -260,12 +275,15 @@
                   class="text-[10px] font-bold text-red-600 mb-1 flex items-center bg-red-50 px-2 py-0.5 rounded border border-red-200">
                   <i class="fa-solid fa-triangle-exclamation mr-1 flex-shrink-0"></i> {{ getInputWarning(idx, 'p15') }}
                 </div>
-                <input type="text" v-model="row.p15" :id="'g-p15-m-' + idx" @focus="onInputFocus(idx, 'p15')"
-                  @input="onInputP15(idx)" @keydown="handleGudangKeyDown($event, idx, 'p15')"
-                  @blur="onInputBlur(idx, 'p15')" :disabled="gudangColStage !== 3"
-                  :class="getInputWarning(idx, 'p15') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100'"
-                  placeholder="P9 Part 15" autocomplete="off"
-                  class="w-full border rounded-lg px-3 py-2.5 text-xs focus:outline-none font-mono font-bold min-h-[40px]">
+                <div class="relative">
+                  <input type="text" v-model="row.p15" :id="'g-p15-m-' + idx" @focus="onInputFocus(idx, 'p15')"
+                    @input="onInputP15(idx)" @keydown="handleGudangKeyDown($event, idx, 'p15')"
+                    @blur="onInputBlur(idx, 'p15')" :disabled="gudangColStage !== 3"
+                    :class="getInputWarning(idx, 'p15') ? 'border-red-500 bg-red-50/40 text-red-900' : 'bg-white border-slate-300 text-slate-900 focus:border-red-600 focus:ring-1 focus:ring-red-100'"
+                    placeholder="P9 Part 15" autocomplete="off"
+                    class="w-full border rounded-lg pl-3 pr-8 py-2.5 text-xs focus:outline-none font-mono font-bold min-h-[40px]">
+                  <i v-if="isPartLookupLoading(idx, 'p15')" class="fa-solid fa-circle-notch fa-spin text-red-600 text-xs absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </div>
                 <div
                   v-if="inputDropdown.isOpen && inputDropdown.idx === idx && inputDropdown.field === 'p15' && inputDropdown.list.length"
                   class="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-[99999] max-h-[220px] overflow-y-auto overscroll-contain divide-y divide-slate-100 py-1 bg-white"

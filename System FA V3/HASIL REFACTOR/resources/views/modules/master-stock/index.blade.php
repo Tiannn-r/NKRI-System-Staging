@@ -260,7 +260,19 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 text-slate-800 font-mono text-[11px] sm:text-xs">
-                <tr v-for="(m, i) in pagedMasterStock" :key="m.id" @click="openMasterPartTrackingModal(m)"
+                <tr v-if="isDataFetching">
+                  <td colspan="9" class="p-10 text-center text-slate-500 font-sans">
+                    <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                      <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
+                      <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-else-if="masterStockList.length === 0">
+                  <td colspan="9" class="p-8 text-center text-slate-400 font-sans">Tidak ada stok yang sesuai kriteria
+                    pencarian.</td>
+                </tr>
+                <tr v-show="!isDataFetching" v-for="(m, i) in pagedMasterStock" :key="m.id" @click="openMasterPartTrackingModal(m)"
                   class="hover:bg-red-50/30 transition-colors group cursor-pointer"
                   title="Klik untuk melihat detail tracking & riwayat pengerjaan part ini">
                   <td class="p-3 text-center font-bold text-slate-400 font-sans">{{ ((masterFilter.page - 1) * 100) + i
@@ -338,18 +350,6 @@
                       </button>
                     </div>
                   </td>
-                </tr>
-                <tr v-if="isDataFetching && masterStockList.length === 0">
-                  <td colspan="9" class="p-10 text-center text-slate-500 font-sans">
-                    <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
-                      <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
-                      <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
-                    </div>
-                  </td>
-                </tr>
-                <tr v-else-if="masterStockList.length === 0">
-                  <td colspan="9" class="p-8 text-center text-slate-400 font-sans">Tidak ada stok yang sesuai kriteria
-                    pencarian.</td>
                 </tr>
               </tbody>
             </table>

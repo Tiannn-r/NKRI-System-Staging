@@ -107,6 +107,11 @@
 
     let fetchDebounceTimer = null;
 
+    const partLookupLoading = ref({ idx: -1, field: '' });
+    const isPartLookupLoading = (idx, field) => {
+      return partLookupLoading.value.idx === idx && partLookupLoading.value.field === field;
+    };
+
     const fetchInputSuggestions = (idx, field, delay = 0, openDropdown = true) => {
       clearTimeout(fetchDebounceTimer);
       const doFetch = async () => {
@@ -124,9 +129,10 @@
           }
         });
 
+        partLookupLoading.value = { idx, field };
         try {
-          // Selalu panggil endpoint live real-time agar part yang sudah dipakai/disimpan ke tray langsung hilang tanpa perlu refresh
-          const json = await fetchAPI(`/master/available?type=${pType}&q=${encodeURIComponent(queryVal)}&limit=60`);
+          // Silent agar tidak memunculkan overlay gelap saat operator mengetik/scan SN
+          const json = await fetchAPI(`/master/available?type=${pType}&q=${encodeURIComponent(queryVal)}&limit=60`, { silent: true });
           if (json.ok && Array.isArray(json.data)) {
             if (openDropdown) {
               const filtered = json.data.filter(item => {
@@ -144,7 +150,12 @@
               };
             }
           }
-        } catch (_) { }
+        } catch (_) {
+        } finally {
+          if (partLookupLoading.value.idx === idx && partLookupLoading.value.field === field) {
+            partLookupLoading.value = { idx: -1, field: '' };
+          }
+        }
       };
 
       if (delay > 0) {
@@ -358,9 +369,10 @@
         }
 
         if (!matchedItem) {
+          partLookupLoading.value = { idx, field: col };
           try {
             const pType = col === 'p1' ? '1' : (col === 'p12' ? '12' : '15');
-            const json = await fetchAPI(`/master/available?type=${pType}&q=${encodeURIComponent(val)}&limit=10`);
+            const json = await fetchAPI(`/master/available?type=${pType}&q=${encodeURIComponent(val)}&limit=10`, { silent: true });
             if (json && json.ok && Array.isArray(json.data) && json.data.length > 0) {
               const cleanVal = val.toUpperCase().replace(/[.,\s]/g, '');
               matchedItem = json.data.find(it =>
@@ -368,7 +380,12 @@
                 it.sn.toUpperCase() === val.toUpperCase()
               ) || json.data[0];
             }
-          } catch (_) { }
+          } catch (_) {
+          } finally {
+            if (partLookupLoading.value.idx === idx && partLookupLoading.value.field === col) {
+              partLookupLoading.value = { idx: -1, field: '' };
+            }
+          }
         }
 
         if (matchedItem) {
@@ -1743,6 +1760,8 @@
       showPromptMOModal,
       moInputRef,
       inputDropdown,
+      partLookupLoading,
+      isPartLookupLoading,
       gudangColStage,
       gudangRows,
       showTrayResultPopup,

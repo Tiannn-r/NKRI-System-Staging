@@ -2428,7 +2428,7 @@
           }
         };
 
-        const fetchMasterStockList = async (page = 1) => {
+        const fetchMasterStockList = async (page = 1, isTableOnly = false) => {
           masterFilter.value.page = page;
           try {
             let url = `/master/stocks_list?page=${page}`;
@@ -2439,7 +2439,7 @@
             }
             if (masterFilter.value.q) url += `&q=${encodeURIComponent(masterFilter.value.q.trim())}`;
 
-            const json = await fetchAPI(url);
+            const json = await fetchAPI(url, isTableOnly ? { tableOnly: true } : {});
             if (json && json.ok) {
               masterStockList.value = json.data || [];
               masterFilter.value.total = json.total || 0;
@@ -2459,10 +2459,10 @@
         const debouncedFetchMasterStockList = () => {
           if (masterStockSearchTimer) clearTimeout(masterStockSearchTimer);
           if (typeof window !== 'undefined' && typeof window.__pulseSearchSpinner === 'function') {
-            window.__pulseSearchSpinner(true, 'Proses pengambilan data...');
+            window.__pulseSearchSpinner(true);
           }
           masterStockSearchTimer = setTimeout(() => {
-            fetchMasterStockList(1);
+            fetchMasterStockList(1, true);
             if (typeof window !== 'undefined' && typeof window.__pulseSearchSpinner === 'function') {
               window.__pulseSearchSpinner(false);
             }
@@ -2605,7 +2605,7 @@
           isCheckingExistingPart.value = true;
           singleCheckTimer = setTimeout(async () => {
             try {
-              const res = await fetchAPI(`/master/part-detail?sn=${encodeURIComponent(sn)}&part_type=${encodeURIComponent(partType)}`);
+              const res = await fetchAPI(`/master/part-detail?sn=${encodeURIComponent(sn)}&part_type=${encodeURIComponent(partType)}`, { silent: true });
               if (res && res.ok && res.data) {
                 const stockObj = (res.data && res.data.stock) ? res.data.stock : res.data;
                 existingMasterPart.value = {
@@ -2654,6 +2654,7 @@
             try {
               const res = await fetchAPI('/master/check-bulk', {
                 method: 'POST',
+                silent: true,
                 body: JSON.stringify(payload)
               });
               if (res && res.ok && res.data) {

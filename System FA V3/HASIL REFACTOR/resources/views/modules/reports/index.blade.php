@@ -211,7 +211,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 font-sans text-xs">
-                <tr v-if="isDataFetching && currentReportDocSummaryList.length === 0">
+                <tr v-if="isDataFetching">
                   <td colspan="7" class="p-10 text-center text-slate-500">
                     <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
                       <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
@@ -225,7 +225,7 @@
                     <span>Tidak ada data dokumen yang sesuai dengan filter saat ini.</span>
                   </td>
                 </tr>
-                <tr v-for="(doc, idx) in pagedReportDocSummaryList" :key="doc.doc_code || idx"
+                <tr v-show="!isDataFetching" v-for="(doc, idx) in pagedReportDocSummaryList" :key="doc.doc_code || idx"
                   @click="openReportDocDetail(doc)"
                   class="hover:bg-red-50/50 cursor-pointer transition select-none group"
                   title="Klik baris untuk membuka rincian unit dokumen ini">
@@ -376,7 +376,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
-                <tr v-if="isDataFetching && filteredWOReport.length === 0">
+                <tr v-if="isDataFetching">
                   <td colspan="10" class="p-10 text-center text-slate-500 font-sans">
                     <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
                       <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
@@ -390,7 +390,7 @@
                     <span>Tidak ada data riwayat Work Order yang sesuai filter.</span>
                   </td>
                 </tr>
-                <tr v-for="(it, idx) in pagedWOReport" :key="it.id || idx" @click="openWOUnitDetail(it)"
+                <tr v-show="!isDataFetching" v-for="(it, idx) in pagedWOReport" :key="it.id || idx" @click="openWOUnitDetail(it)"
                   class="hover:bg-blue-50/50 cursor-pointer transition select-none group"
                   title="Klik baris untuk melihat rincian unit">
                   <td
@@ -561,7 +561,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
-                <tr v-if="isDataFetching && filteredAssemblyReport.length === 0">
+                <tr v-if="isDataFetching">
                   <td colspan="10" class="p-10 text-center text-slate-500 font-sans">
                     <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
                       <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
@@ -575,7 +575,7 @@
                     <span>Tidak ada data hasil perakitan yang sesuai dengan filter.</span>
                   </td>
                 </tr>
-                <tr v-for="(it, idx) in pagedAssyReport" :key="it.assembly_id || it.id || idx"
+                <tr v-show="!isDataFetching" v-for="(it, idx) in pagedAssyReport" :key="it.assembly_id || it.id || idx"
                   @click="openDetailModal(it, idx, 'assembly')"
                   class="hover:bg-purple-50/50 cursor-pointer transition select-none group"
                   title="Klik baris untuk melihat detail riwayat lengkap">
@@ -717,7 +717,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
-                <tr v-if="isDataFetching && filteredAssyTestReport.length === 0">
+                <tr v-if="isDataFetching">
                   <td colspan="8" class="p-10 text-center text-slate-500 font-sans">
                     <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
                       <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
@@ -731,7 +731,7 @@
                     <span>Tidak ada data Uji Fungsional 1 yang sesuai dengan filter.</span>
                   </td>
                 </tr>
-                <tr v-for="(it, idx) in pagedAssyTestReport" :key="it.id || idx" @click="openDetailModal(it, idx, 'assy_test')"
+                <tr v-show="!isDataFetching" v-for="(it, idx) in pagedAssyTestReport" :key="it.id || idx" @click="openDetailModal(it, idx, 'assy_test')"
                   class="hover:bg-indigo-50/50 cursor-pointer transition select-none group"
                   title="Klik baris untuk melihat detail riwayat lengkap">
                   <td
@@ -894,7 +894,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
-                <tr v-if="isDataFetching && filteredQCTestReport.length === 0">
+                <tr v-if="isDataFetching">
                   <td colspan="8" class="p-10 text-center text-slate-500 font-sans">
                     <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
                       <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
@@ -908,7 +908,7 @@
                     <span>Tidak ada data Uji Mutu QC yang sesuai dengan filter.</span>
                   </td>
                 </tr>
-                <tr v-for="(it, idx) in pagedQCReport" :key="it.id || idx" @click="openDetailModal(it, idx, 'qc_test')"
+                <tr v-show="!isDataFetching" v-for="(it, idx) in pagedQCReport" :key="it.id || idx" @click="openDetailModal(it, idx, 'qc_test')"
                   class="hover:bg-emerald-50/50 cursor-pointer transition select-none group"
                   title="Klik baris untuk melihat detail riwayat lengkap">
                   <td
@@ -1071,7 +1071,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
-                <tr v-if="isDataFetching && filteredWarehouseReport.length === 0">
+                <tr v-if="isDataFetching">
                   <td colspan="8" class="p-10 text-center text-slate-500 font-sans">
                     <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
                       <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
@@ -1085,7 +1085,7 @@
                     <span>Tidak ada data Penerimaan Gudang yang sesuai dengan filter.</span>
                   </td>
                 </tr>
-                <tr v-for="(it, idx) in pagedWarehouseReport" :key="it.assembly_id || it.id || idx"
+                <tr v-show="!isDataFetching" v-for="(it, idx) in pagedWarehouseReport" :key="it.assembly_id || it.id || idx"
                   @click="openDetailModal(it, idx, 'warehouse_receipt')"
                   class="hover:bg-amber-50/50 cursor-pointer transition select-none group"
                   title="Klik baris untuk melihat detail riwayat lengkap">

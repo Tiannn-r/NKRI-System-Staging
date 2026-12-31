@@ -1226,9 +1226,13 @@
             cleanPath.includes('/badge-counts') ||
             cleanPath.includes('/check-unique') ||
             cleanPath.includes('/notifications');
-          const isTrackedSpinner = !isSilent && typeof window !== 'undefined' && typeof window.__beginApiSpinner === 'function';
+          const isTableOnly = !isSilent && Boolean(options.tableOnly);
+          const isTrackedSpinner = !isSilent && !isTableOnly && typeof window !== 'undefined' && typeof window.__beginApiSpinner === 'function';
+          const isTrackedTable = isTableOnly && typeof window !== 'undefined' && typeof window.__beginTableSpinner === 'function';
           if (isTrackedSpinner) {
             window.__beginApiSpinner(method === 'GET' ? 'Proses pengambilan data...' : 'Memproses data...');
+          } else if (isTrackedTable) {
+            window.__beginTableSpinner();
           }
 
           try {
@@ -1306,6 +1310,8 @@
           } finally {
             if (isTrackedSpinner) {
               window.__endApiSpinner();
+            } else if (isTrackedTable) {
+              window.__endTableSpinner();
             }
           }
         };

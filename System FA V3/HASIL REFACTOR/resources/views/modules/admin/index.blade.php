@@ -2743,7 +2743,26 @@
 
                 <tbody class="divide-y divide-slate-100 text-slate-800 font-mono text-[11px] sm:text-xs">
 
-                  <tr v-for="(log, idx) in pagedAuditLogs" :key="log.id" class="hover:bg-slate-50">
+                  <tr v-if="isDataFetching">
+
+                    <td colspan="8" class="p-10 text-center text-slate-500 font-sans">
+                      <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                        <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
+                        <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
+                      </div>
+                    </td>
+
+                  </tr>
+
+                  <tr v-else-if="filteredAuditLogs.length === 0">
+
+                    <td colspan="8" class="p-8 text-center text-slate-400 font-sans">Tidak ada riwayat audit trail yang
+
+                      cocok dengan filter.</td>
+
+                  </tr>
+
+                  <tr v-show="!isDataFetching" v-for="(log, idx) in pagedAuditLogs" :key="log.id" class="hover:bg-slate-50">
 
                     <td class="p-3 text-center font-bold text-slate-400 font-sans">{{ idx + 1 }}</td>
 
@@ -2794,25 +2813,6 @@
                       </div>
 
                     </td>
-
-                  </tr>
-
-                  <tr v-if="isDataFetching && filteredAuditLogs.length === 0">
-
-                    <td colspan="8" class="p-10 text-center text-slate-500 font-sans">
-                      <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200">
-                        <i class="fa-solid fa-circle-notch fa-spin text-red-600 text-base"></i>
-                        <span class="text-xs font-bold text-slate-700">Proses pengambilan data...</span>
-                      </div>
-                    </td>
-
-                  </tr>
-
-                  <tr v-else-if="filteredAuditLogs.length === 0">
-
-                    <td colspan="8" class="p-8 text-center text-slate-400 font-sans">Tidak ada riwayat audit trail yang
-
-                      cocok dengan filter.</td>
 
                   </tr>
 
@@ -3807,7 +3807,7 @@
                       :class="existingMasterPart ? 'border-red-500 bg-red-50/50 focus:ring-red-500 focus:border-red-600' : 'border-slate-300 bg-slate-50 focus:ring-red-500/20 focus:border-red-500'"
                       class="w-full border rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 uppercase transition">
                     <div v-if="addPartForm.sn" class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
-                      <i v-if="isCheckingExistingPart" class="fa-solid fa-spinner fa-spin text-xs text-slate-400"></i>
+                      <i v-if="isCheckingExistingPart" class="fa-solid fa-circle-notch fa-spin text-xs text-red-600"></i>
                       <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-200 text-slate-700">
                         {{ addPartForm.sn.trim().length }} digit
                       </span>

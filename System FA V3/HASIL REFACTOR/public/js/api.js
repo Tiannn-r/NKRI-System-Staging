@@ -25,22 +25,27 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  // Global instant loading overlay controller (dipakai otomatis oleh fetchAPI & debounce search)
+  // Global loading controller:
+  // - _activeVisibleRequests / _manualSpinnerCount => Full-screen dark blur overlay (Tingkat 1)
+  // - _tableOnlyRequests / _searchDebounceActive => Inline table loading ONLY, NO dark overlay (Tingkat 3)
   var _activeVisibleRequests = 0;
   var _manualSpinnerCount = 0;
+  var _tableOnlyRequests = 0;
   var _searchDebounceActive = false;
   var _spinnerFailsafeTimer = null;
 
   function _notifyGlobalFetching() {
-    var busy = (_activeVisibleRequests > 0 || _manualSpinnerCount > 0 || _searchDebounceActive);
+    var overlayBusy = (_activeVisibleRequests > 0 || _manualSpinnerCount > 0);
+    var anyBusy = (overlayBusy || _tableOnlyRequests > 0 || _searchDebounceActive);
     if (typeof window !== 'undefined') {
       window.__activeApiRequests = _activeVisibleRequests;
+      window.__activeTableRequests = _tableOnlyRequests;
       window.__searchDebounceActive = _searchDebounceActive;
       if (typeof window.__setGlobalFetching === 'function') {
-        window.__setGlobalFetching(busy);
+        window.__setGlobalFetching(anyBusy);
       }
     }
-    return busy;
+    return overlayBusy;
   }
 
   function _armFailsafe() {
@@ -48,6 +53,7 @@
     _spinnerFailsafeTimer = setTimeout(function () {
       _activeVisibleRequests = 0;
       _manualSpinnerCount = 0;
+      _tableOnlyRequests = 0;
       _searchDebounceActive = false;
       _hideSpinnerEl();
       _notifyGlobalFetching();
@@ -88,6 +94,7 @@
   function _endVisibleActivity() {
     if (_activeVisibleRequests <= 0) _activeVisibleRequests = 0;
     if (_manualSpinnerCount <= 0) _manualSpinnerCount = 0;
+    if (_tableOnlyRequests <= 0) _tableOnlyRequests = 0;
     if (!_notifyGlobalFetching()) {
       _hideSpinnerEl();
     }
@@ -102,6 +109,15 @@
       _activeVisibleRequests = Math.max(0, _activeVisibleRequests - 1);
       _endVisibleActivity();
     };
+    window.__beginTableSpinner = function () {
+      _tableOnlyRequests++;
+      _armFailsafe();
+      _notifyGlobalFetching();
+    };
+    window.__endTableSpinner = function () {
+      _tableOnlyRequests = Math.max(0, _tableOnlyRequests - 1);
+      _endVisibleActivity();
+    };
     window.__showDataSpinner = function (text) {
       _manualSpinnerCount++;
       _beginVisibleActivity(text || 'Proses pengambilan data...');
@@ -110,13 +126,13 @@
       _manualSpinnerCount = Math.max(0, _manualSpinnerCount - 1);
       _endVisibleActivity();
     };
-    window.__pulseSearchSpinner = function (active, text) {
+    // Tingkat 3: filter/search debounce hanya mengaktifkan loading inline di dalam tabel (tanpa overlay gelap)
+    window.__pulseSearchSpinner = function (active) {
       _searchDebounceActive = Boolean(active);
       if (_searchDebounceActive) {
-        _beginVisibleActivity(text || 'Proses pengambilan data...');
-      } else {
-        _endVisibleActivity();
+        _armFailsafe();
       }
+      _endVisibleActivity();
     };
   }
 
